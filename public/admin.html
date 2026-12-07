@@ -1,0 +1,85 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>Admin · SSC Year-End Draw</title>
+  <link rel="icon" href="/favicon.svg" type="image/svg+xml">
+  <link rel="stylesheet" href="/css/style.css">
+  <script type="module" src="/js/admin.js"></script>
+</head>
+<body>
+  <canvas id="snow" aria-hidden="true"></canvas>
+  <header class="topbar">
+    <div class="topbar-inner">
+      <div>
+        <p class="eyebrow">Admin panel</p>
+        <h1>Year-End Draw control room</h1>
+      </div>
+      <div class="topbar-actions">
+        <a class="btn btn-ghost" href="/home">Back to my page</a>
+      </div>
+    </div>
+  </header>
+
+  <main class="container admin">
+    <section class="card">
+      <h2>What you can and can't see</h2>
+      <p class="muted">You can see who has joined, who has a wishlist, and how many letters exist. You <strong>cannot</strong> see who drew whom, what any letter says, or who sent it. The system was built that way on purpose.</p>
+      <div class="stats" id="stats"></div>
+    </section>
+
+    <section class="card">
+      <h2>The drawing period 🎲</h2>
+      <div id="draw-panel"></div>
+    </section>
+
+    <section class="card">
+      <h2>Event settings</h2>
+      <form id="settings-form" class="grid-2">
+        <label>Event title <input id="s-title" maxlength="80" required></label>
+        <label>Gift budget (e.g. ₱300–₱500) <input id="s-budget" maxlength="60"></label>
+        <label>Party date &amp; time (Philippine time) <input id="s-party" type="datetime-local" required></label>
+        <label>Sealed letters open at (Philippine time) <input id="s-unlock" type="datetime-local" required></label>
+        <p id="s-err" class="error" role="alert" hidden></p>
+        <div><button class="btn btn-primary" type="submit">Save settings</button></div>
+      </form>
+    </section>
+
+    <section class="card">
+      <div class="section-head">
+        <h2>Members (<span id="member-count">0</span>)</h2>
+      </div>
+      <div class="table-wrap">
+        <table class="members">
+          <thead><tr><th>Name</th><th>Nickname</th><th>Student ID</th><th>Status</th><th>Wishlist</th><th>Drew</th><th></th></tr></thead>
+          <tbody id="members"></tbody>
+        </table>
+      </div>
+    </section>
+
+    <section class="card">
+      <h2>Add members</h2>
+      <form id="add-form" class="grid-2">
+        <label>Student ID <input id="a-sid" required></label>
+        <label>Full name <input id="a-name" maxlength="80" required></label>
+        <label>Nickname <input id="a-nick" maxlength="30" placeholder="Defaults to first name"></label>
+        <label>Role
+          <select id="a-role"><option value="member">Member</option><option value="admin">Admin</option></select>
+        </label>
+        <p id="a-err" class="error" role="alert" hidden></p>
+        <div><button class="btn btn-primary" type="submit">Add member</button></div>
+      </form>
+      <details class="import">
+        <summary>Add many at once (paste CSV)</summary>
+        <p class="small muted">One member per line: <code>studentId,name,nickname,role</code>. Nickname and role are optional.</p>
+        <form id="import-form">
+          <textarea id="csv" rows="8" placeholder="2023-00001,Juan Dela Cruz,Juan&#10;2023-00002,Maria Santos,Mia"></textarea>
+          <p id="i-out" class="small" hidden></p>
+          <button class="btn" type="submit">Import</button>
+        </form>
+      </details>
+    </section>
+  </main>
+</body>
+</html>

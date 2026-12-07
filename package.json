@@ -1,0 +1,13 @@
+{
+  "name": "ssc-yearend",
+  "version": "1.0.0",
+  "private": true,
+  "description": "SSC Year-End Draw (gift exchange) with end-to-end encrypted anonymous letters",
+  "type": "module",
+  "engines": { "node": ">=22.13" },
+  "scripts": {
+    "start": "node --env-file-if-exists=.env --disable-warning=ExperimentalWarning server/server.js",
+    "demo": "node --disable-warning=ExperimentalWarning scripts/demo.js",
+    "import": "node --env-file-if-exists=.env --disable-warning=ExperimentalWarning scripts/import-users.js"
+  }
+}

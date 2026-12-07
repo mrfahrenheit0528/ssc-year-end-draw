@@ -1,0 +1,50 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>SSC Year-End Draw 2026</title>
+  <link rel="icon" href="/favicon.svg" type="image/svg+xml">
+  <link rel="stylesheet" href="/css/style.css">
+  <script type="module" src="/js/home.js"></script>
+</head>
+<body>
+  <canvas id="snow" aria-hidden="true"></canvas>
+
+  <header class="topbar">
+    <div class="topbar-inner">
+      <div>
+        <p class="eyebrow">Supreme Student Council</p>
+        <h1 id="event-title">Year-End Draw 2026</h1>
+      </div>
+      <div class="topbar-actions">
+        <a id="admin-link" class="btn btn-ghost" href="/admin" hidden>Admin</a>
+        <button id="logout" class="btn btn-ghost" type="button">Log out</button>
+      </div>
+    </div>
+    <div class="party-banner">
+      <span>🎉 Party: <strong id="party-date"></strong></span>
+      <span class="countdown" id="party-countdown"></span>
+    </div>
+  </header>
+
+  <nav class="tabs" aria-label="Sections">
+    <a href="#match" data-tab="match">🎁 <span>My Monito/Monita</span></a>
+    <a href="#mailbox" data-tab="mailbox">💌 <span>Mailbox</span> <b id="mail-badge" class="badge" hidden></b></a>
+    <a href="#write" data-tab="write">✍️ <span>Write a Letter</span></a>
+    <a href="#wishlist" data-tab="wishlist">📝 <span>My Wishlist</span></a>
+    <a href="#account" data-tab="account">⚙️ <span>Account</span></a>
+  </nav>
+
+  <main class="container">
+    <p id="loading" class="card center muted">Opening your mailbox…</p>
+    <section id="tab-match" class="tab" hidden></section>
+    <section id="tab-mailbox" class="tab" hidden></section>
+    <section id="tab-write" class="tab" hidden></section>
+    <section id="tab-wishlist" class="tab" hidden></section>
+    <section id="tab-account" class="tab" hidden></section>
+  </main>
+
+  <footer class="footer">Made with ❤️ by the SSC · Letters are end-to-end encrypted</footer>
+</body>
+</html>

@@ -15,10 +15,28 @@ const VOLUME = 0.2;          // 0 to 1
 const KEY = 'music';         // localStorage: 'off' when the visitor muted it
 const POS = 'music-pos';     // sessionStorage: { track, time, at }
 
+// Shuffle: a new random order for each visit, kept for the whole visit so that moving to
+// another page doesn't reshuffle (and the song carries on).
+const ORDER = 'music-order';
+function shuffled(tracks) {
+  try {
+    const kept = JSON.parse(sessionStorage.getItem(ORDER));
+    if (Array.isArray(kept) && kept.length === tracks.length && kept.every((t) => tracks.includes(t))) return kept;
+  } catch { /* make a new order */ }
+  const list = [...tracks];
+  for (let i = list.length - 1; i > 0; i--) {
+    const j = Math.floor(Math.random() * (i + 1));
+    [list[i], list[j]] = [list[j], list[i]];
+  }
+  sessionStorage.setItem(ORDER, JSON.stringify(list));
+  return list;
+}
+
 // opts.mount: an element to put the button in (otherwise it floats in the bottom-right corner).
 export async function startMusic(tracks, opts = {}) {
   if (!tracks) tracks = (await api('/music').catch(() => ({ music: [] }))).music;
   if (!tracks?.length) return;
+  tracks = shuffled(tracks);
 
   const audio = new Audio();
   audio.preload = 'auto';
@@ -75,7 +93,9 @@ export async function startMusic(tracks, opts = {}) {
     btn.setAttribute('aria-pressed', String(wanted));
     btn.setAttribute('aria-label', wanted ? 'Turn music off' : 'Turn music on');
     btn.title = btn.getAttribute('aria-label');
-    btn.replaceChildren(icon(wanted ? 'music' : 'musicOff'), h('span', { class: 'music-bars', 'aria-hidden': 'true' }, h('i'), h('i'), h('i')));
+    btn.replaceChildren(icon(wanted ? 'music' : 'musicOff'), h('span', { class: 'music-bars', 'aria-hidden': 'true' }, h('i'), h('i'), h('i')),
+      h('span', { class: 'music-hint', 'aria-hidden': 'true' }, 'Tap anywhere for music'));
+    if (!wanted) btn.classList.remove('blocked');
   };
   audio.addEventListener('play', paint);
   audio.addEventListener('pause', paint);
@@ -84,7 +104,9 @@ export async function startMusic(tracks, opts = {}) {
   let first = true;
   function play() {
     const ms = first && resume ? 350 : 2000;
-    return audio.play().then(() => { first = false; fadeTo(VOLUME, ms); }).catch(() => {});
+    return audio.play()
+      .then(() => { first = false; btn.classList.remove('blocked'); fadeTo(VOLUME, ms); })
+      .catch(() => { if (wanted) btn.classList.add('blocked'); paint(); });
   }
   const stop = () => fadeTo(0, 400, () => { audio.pause(); save(); });
 
@@ -99,9 +121,10 @@ export async function startMusic(tracks, opts = {}) {
   const kick = (e) => {
     if (!btn.contains(e.target) && wanted && audio.paused) play();
   };
-  for (const t of ['pointerdown', 'keydown']) addEventListener(t, kick, true);
+  const GESTURES = ['pointerdown', 'pointerup', 'touchend', 'mousedown', 'click', 'keydown'];
+  for (const t of GESTURES) addEventListener(t, kick, true);
   audio.addEventListener('playing', () => {
-    for (const t of ['pointerdown', 'keydown']) removeEventListener(t, kick, true);
+    for (const t of GESTURES) removeEventListener(t, kick, true);
   }, { once: true });
 
   // Quiet while the tab is hidden; back when it returns.

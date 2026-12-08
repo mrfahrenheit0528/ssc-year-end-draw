@@ -140,27 +140,27 @@ code { background: rgba(255, 255, 255, .1); padding: .1em .4em; border-radius: 6
     radial-gradient(circle at 35% 32%, #fffdf3, #f3eacb 60%, #ddd0a6);
   box-shadow: 0 0 30px 6px rgba(255, 244, 210, .35), 0 0 110px 40px rgba(170, 195, 255, .14);
 }
-/* Santa, his sleigh and the reindeer fly across the sky every half minute, behind the hills. */
+/* Santa, his sleigh and the reindeer glide across the sky (about 25s), every 40 seconds, behind the hills. */
 .santa {
   position: absolute; left: 0; top: 0; width: clamp(150px, 15vw, 250px); aspect-ratio: 470 / 140;
   background: url(/img/santa.svg) center / contain no-repeat; opacity: 0;
   filter: drop-shadow(0 0 10px rgba(255, 231, 160, .25));
-  animation: santa-fly 30s linear 1.5s infinite, santa-bob 2.2s ease-in-out infinite alternate;
+  animation: santa-fly 40s linear 1.5s infinite, santa-bob 2.8s ease-in-out infinite alternate;
 }
 /* Up from behind the hills on the left, over the title, then past the moon. */
 @keyframes santa-fly {
   0% { transform: translate(-260px, 52vh) rotate(-14deg); opacity: 1; animation-timing-function: cubic-bezier(.3, .2, .6, 1); }
-  15% { transform: translate(24vw, 9vh) rotate(-6deg); opacity: 1; animation-timing-function: linear; }
-  27% { transform: translate(60vw, 4vh) rotate(0deg); opacity: 1; animation-timing-function: cubic-bezier(.4, 0, .7, .8); }
-  42% { transform: translate(105vw, 18vh) rotate(5deg); opacity: 1; }
-  42.01%, 100% { transform: translate(105vw, 18vh) rotate(5deg); opacity: 0; }
+  22% { transform: translate(24vw, 9vh) rotate(-6deg); opacity: 1; animation-timing-function: linear; }
+  40% { transform: translate(60vw, 4vh) rotate(0deg); opacity: 1; animation-timing-function: cubic-bezier(.4, 0, .7, .8); }
+  62% { transform: translate(105vw, 18vh) rotate(5deg); opacity: 1; }
+  62.01%, 100% { transform: translate(105vw, 18vh) rotate(5deg); opacity: 0; }
 }
 @keyframes santa-bob { from { translate: 0 -6px; } to { translate: 0 6px; } }
 @media (prefers-reduced-motion: reduce) { .santa { display: none; } }
 .scene > .nav { position: sticky; top: 0; z-index: 4; will-change: opacity; }
 /* The landscape. It sits above the heading, so the hills slide over the text while it fades. */
 .scene::after {
-  content: ''; position: absolute; left: 0; right: 0; bottom: 0; z-index: 1; pointer-events: none;
+  content: ''; position: absolute; left: 0; right: 0; bottom: -1px; z-index: 1; pointer-events: none; /* -1px: no seam */
   height: max(clamp(300px, 40vw, 600px), 35vw); /* never shorter than the art, so wide screens never crop the peaks */
   background: url(/img/scene.svg) center bottom / cover no-repeat;
 }

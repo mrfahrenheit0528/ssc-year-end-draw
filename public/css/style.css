@@ -258,18 +258,24 @@ code { background: rgba(255, 255, 255, .1); padding: .1em .4em; border-radius: 6
   background: url(/img/drifts.svg) 0 0 / 600px 420px, linear-gradient(#f2f5f7 0, #e3ebf3 35%, #d2dfec 100%);
   padding: 1rem 0 4.5rem;
 }
-/* outdoor scenes along both sides of the field (skiers, a campfire, a pond, a cabin...).
-   They fade out toward the cards and at the bottom. */
-.snowfield::before, .snowfield::after {
+/* Outdoor scenes along both sides of the field: six different scenes per side (1880px),
+   then quieter strips (mostly pines) repeat below them for long lists. They fade out toward
+   the cards and at the bottom. */
+.snowfield::before, .snowfield::after, .field-quiet::before, .field-quiet::after {
   content: ''; position: absolute; top: 0; bottom: 0; pointer-events: none; z-index: 0;
   width: clamp(150px, calc(50vw - 560px), 380px);
   -webkit-mask-image: linear-gradient(#000 calc(100% - 140px), transparent), linear-gradient(var(--fade-dir), transparent, #000 70px);
   mask-image: linear-gradient(#000 calc(100% - 140px), transparent), linear-gradient(var(--fade-dir), transparent, #000 70px);
   -webkit-mask-composite: source-in; mask-composite: intersect;
 }
-.snowfield::before { left: 0; --fade-dir: to left; background: url(/img/field-left.svg) left top / 380px 940px repeat-y; }
-.snowfield::after { right: 0; --fade-dir: to right; background: url(/img/field-right.svg) right top / 380px 940px repeat-y; }
-@media (max-width: 1260px) { .snowfield::before, .snowfield::after { display: none; } }
+.snowfield::before, .field-quiet::before { left: 0; --fade-dir: to left; }
+.snowfield::after, .field-quiet::after { right: 0; --fade-dir: to right; }
+.snowfield::before { background: url(/img/field-left.svg) left top / 380px 1880px no-repeat; }
+.snowfield::after { background: url(/img/field-right.svg) right top / 380px 1880px no-repeat; }
+.field-quiet { position: absolute; left: 0; right: 0; top: 1880px; bottom: 0; pointer-events: none; }
+.field-quiet::before { background: url(/img/field-left-quiet.svg) left top / 380px 1200px repeat-y; }
+.field-quiet::after { background: url(/img/field-right-quiet.svg) right 0 top 600px / 380px 1200px repeat-y; }
+@media (max-width: 1260px) { .snowfield::before, .snowfield::after, .field-quiet { display: none; } }
 
 .wall { position: relative; z-index: 1; max-width: 1200px; margin: 0 auto; padding: 2.5rem clamp(1rem, 4vw, 2.5rem) 0; }
 .wall-head { display: flex; justify-content: space-between; align-items: flex-end; gap: 1rem 2rem; flex-wrap: wrap; margin-bottom: 1.8rem; }
@@ -726,7 +732,6 @@ select.dark-input option { color: #111; }
   .moon { top: 70px; right: 5%; width: 34px; }
   .brand-logo { height: 38px; }
   .brand-name { font-size: 1rem; }
-  .snowfield::before, .snowfield::after { display: none; }
   .pin { top: -16px; right: -8px; width: 44px; height: 44px; }
   .pin-img { width: 40px; height: 40px; }
   .page-home .footer { background-position: 36% bottom; }

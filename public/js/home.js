@@ -1,10 +1,12 @@
 import { $, h, api, toast, fmtDate, countdown, getMe, logout, startSnow, icon, brand, signInUrl } from './ui.js';
+import { startMusic } from './music.js';
 import { renderTile, renderEnvelope } from './cardview.js';
 import { DEFAULT_DESIGN } from './designs.js';
 
 startSnow();
 
 const [data, me] = await Promise.all([api('/wishlists'), getMe()]);
+startMusic(data.music);
 const member = me?.role === 'member' ? me : null;
 
 // ---------- header ----------

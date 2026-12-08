@@ -64,7 +64,8 @@ let data;
 
 function startPanel() {
   show('panel');
-  $('#nav').replaceChildren(brand(), h('div', { class: 'nav-actions' },
+  const lights = h('ol', { class: 'lights', 'aria-hidden': 'true' }, ...Array.from({ length: 6 }, () => h('li', { class: 'on' })));
+  $('#nav').replaceChildren(brand(), lights, h('div', { class: 'nav-actions' },
     h('a', { class: 'pill', href: '/' }, 'View the cards'),
     h('button', { class: 'icon-btn', type: 'button', title: 'Sign out', 'aria-label': 'Sign out', onclick: () => logout('/admin') }, icon('logout'))));
   $('#admin-id').textContent = me.adminId;

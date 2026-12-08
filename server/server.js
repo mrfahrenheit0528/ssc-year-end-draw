@@ -6,7 +6,8 @@
 // No request logging, and IP addresses are never stored.
 
 import http from 'node:http';
-import { readFile } from 'node:fs/promises';
+import { readFile, readdir, stat } from 'node:fs/promises';
+import { createReadStream } from 'node:fs';
 import path from 'node:path';
 import crypto from 'node:crypto';
 import { fileURLToPath } from 'node:url';
@@ -265,8 +266,22 @@ ${links}<a class="devpick" href="/auth/dev/login?email=someone.else%40gmail.com&
 
 // ---------------------------------------------------------------- API
 // Everyone's cards, for the public page: nicknames only.
-route('GET', '/api/wishlists', {}, () => ({
+// Background music for the home page: every audio file in public/audio, in name order.
+const AUDIO_TYPES = ['.mp3', '.m4a', '.ogg', '.opus', '.wav'];
+async function musicTracks() {
+  try {
+    return (await readdir(path.join(ROOT, 'audio')))
+      .filter((f) => AUDIO_TYPES.includes(path.extname(f).toLowerCase()) && !f.startsWith('.'))
+      .sort((a, b) => a.localeCompare(b, undefined, { numeric: true }))
+      .map((f) => '/audio/' + encodeURIComponent(f));
+  } catch {
+    return [];
+  }
+}
+
+route('GET', '/api/wishlists', {}, async () => ({
   partyAt: PARTY_AT,
+  music: await musicTracks(),
   people: db.prepare(`SELECT id, nickname, wishlist, design, wishlist_done FROM users
                       WHERE role = 'member' ORDER BY nickname COLLATE NOCASE, id`).all()
     .map((r) => ({
@@ -392,6 +407,7 @@ route('POST', '/api/admin/user-delete', { auth: 'admin' }, ({ user, body }) => {
 const TYPES = {
   '.html': 'text/html; charset=utf-8', '.css': 'text/css; charset=utf-8',
   '.js': 'text/javascript; charset=utf-8', '.svg': 'image/svg+xml', '.png': 'image/png',
+  '.mp3': 'audio/mpeg', '.m4a': 'audio/mp4', '.ogg': 'audio/ogg', '.opus': 'audio/ogg', '.wav': 'audio/wav',
   '.ico': 'image/x-icon', '.woff2': 'font/woff2', '.otf': 'font/otf', '.txt': 'text/plain; charset=utf-8', '.webmanifest': 'application/manifest+json',
 };
 
@@ -401,7 +417,9 @@ async function serveStatic(req, res, pathname) {
   if (p === '/') p = '/index.html';
   if (!path.extname(p)) p += '.html';
   const file = path.resolve(ROOT, '.' + p);
-  if (!file.startsWith(ROOT + path.sep) || !TYPES[path.extname(file)]) return json(res, 404, { error: 'Not found' });
+  const ext = path.extname(file).toLowerCase();
+  if (!file.startsWith(ROOT + path.sep) || !TYPES[ext]) return json(res, 404, { error: 'Not found' });
+  if (AUDIO_TYPES.includes(ext)) return serveAudio(req, res, file, TYPES[ext]);
   try {
     const data = await readFile(file);
     res.writeHead(200, { 'Content-Type': TYPES[path.extname(file)], 'Cache-Control': 'no-cache' });
@@ -409,6 +427,29 @@ async function serveStatic(req, res, pathname) {
   } catch {
     json(res, 404, { error: 'Not found' });
   }
+}
+
+// Audio is streamed, with Range support so browsers can seek and loop it.
+async function serveAudio(req, res, file, type) {
+  let size;
+  try { size = (await stat(file)).size; } catch { return json(res, 404, { error: 'Not found' }); }
+  const headers = { 'Content-Type': type, 'Accept-Ranges': 'bytes', 'Cache-Control': 'public, max-age=86400' };
+  const m = /^bytes=(\d*)-(\d*)$/.exec(req.headers.range || '');
+  let start = 0, end = size - 1, status = 200;
+  if (m && (m[1] || m[2])) {
+    if (m[1]) { start = Number(m[1]); if (m[2]) end = Math.min(Number(m[2]), size - 1); }
+    else start = Math.max(0, size - Number(m[2]));
+    if (start > end || start >= size) {
+      res.writeHead(416, { 'Content-Range': `bytes */${size}` });
+      return res.end();
+    }
+    status = 206;
+    headers['Content-Range'] = `bytes ${start}-${end}/${size}`;
+  }
+  headers['Content-Length'] = end - start + 1;
+  res.writeHead(status, headers);
+  if (req.method === 'HEAD') return res.end();
+  createReadStream(file, { start, end }).on('error', () => res.destroy()).pipe(res);
 }
 
 // ---------------------------------------------------------------- server

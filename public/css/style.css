@@ -40,7 +40,8 @@ body::after {
   background-size: 240px 240px, 100% 100%;
   mix-blend-mode: overlay; opacity: .55;
 }
-body > :not(#snow):not(dialog):not(.backdrop) { position: relative; z-index: 1; }
+/* page sections sit above the snow; :where keeps this weak so fixed things (toasts, music button) stay fixed */
+body > :where(:not(#snow):not(dialog):not(.backdrop)) { position: relative; z-index: 1; }
 
 h1, h2, h3 { line-height: 1.15; margin: 0 0 .5em; letter-spacing: -.02em; }
 h1 { font-size: clamp(2rem, 5vw, 3.2rem); font-weight: 800; }
@@ -910,6 +911,68 @@ select.dark-input option { color: #111; }
 .import form { margin-top: .8rem; display: grid; gap: .8rem; justify-items: start; }
 .error { color: #fff; background: rgba(212, 71, 77, .9); padding: .6rem .9rem; border-radius: 10px; font-size: .92rem; }
 
+/* ---------- admin: the same night village as the decorate page ---------- */
+.page-admin { background: #06102a; }
+.page-admin .sheet h1, .admin-title h1 {
+  font-family: 'Last Christmas', var(--font); font-weight: 400; letter-spacing: 0; line-height: 1;
+  color: #fff7e6; text-shadow: 0 0 26px rgba(255, 215, 140, .26), 0 3px 0 rgba(0, 0, 0, .18);
+}
+.page-admin .sheet h1 { font-size: 2.7rem; margin-bottom: .9rem; padding-left: .2em; }
+.admin-title { text-align: center; margin: .6rem 0 2rem; }
+.admin-title h1 { font-size: clamp(2.8rem, 6.4vw, 4.4rem); margin: .1em 0 0; }
+.page-admin .sheet, .page-admin .panel {
+  background: rgba(9, 21, 48, .84); border: 1px solid rgba(255, 255, 255, .16);
+  -webkit-backdrop-filter: blur(10px); backdrop-filter: blur(10px);
+  box-shadow: 0 22px 56px rgba(3, 10, 30, .4), inset 0 1px 0 rgba(255, 255, 255, .08);
+}
+.page-admin .panel { border-radius: 22px; }
+.page-admin .panel h2::before {
+  content: ''; display: inline-block; width: 18px; height: 18px; margin: 0 .6rem .12em 0; vertical-align: middle; background: var(--gold);
+  clip-path: polygon(50% 0, 61% 35%, 98% 35%, 68% 57%, 79% 91%, 50% 70%, 21% 91%, 32% 57%, 2% 35%, 39% 35%);
+}
+.page-admin .dark-input { background: rgba(4, 12, 32, .45); border-color: rgba(255, 255, 255, .2); }
+.page-admin .dark-label { color: rgba(240, 244, 255, .8); }
+.page-admin .nav .lights { margin-top: -6px; }
+.page-admin .stat { --c: var(--gold); position: relative; overflow: hidden; background: rgba(255, 255, 255, .05); border: 1px solid rgba(255, 255, 255, .12); border-radius: 16px; }
+.page-admin .stat::before { content: ''; position: absolute; left: 0; right: 0; top: 0; height: 3px; background: var(--c); }
+.page-admin .stat:nth-child(1) { --c: #ff8a8f; }
+.page-admin .stat:nth-child(2) { --c: #7fd49a; }
+.page-admin .stat b { font-family: 'Amore Christmas', var(--font); font-weight: 400; font-size: 2.8rem; line-height: 1.15; color: var(--c); }
+/* progress: a candy-cane stripe that slowly moves */
+.page-admin .bar { height: 14px; border-radius: 14px; background: rgba(255, 255, 255, .08); border: 1px solid rgba(255, 255, 255, .12); }
+.page-admin .bar span {
+  border-radius: 14px;
+  background: repeating-linear-gradient(-45deg, #d4474d 0 9px, #fff4f0 9px 18px);
+  background-size: 25.5px 25.5px; animation: candy 1.4s linear infinite;
+  box-shadow: 0 0 12px rgba(255, 120, 120, .45);
+}
+@keyframes candy { to { background-position: 25.5px 0; } }
+.page-admin .table th { color: rgba(227, 185, 100, .8); }
+.page-admin .table th, .page-admin .table td { border-bottom-color: rgba(255, 255, 255, .1); }
+.page-admin .table tbody tr { transition: background .15s; }
+.page-admin .table tbody tr:hover { background: rgba(255, 255, 255, .04); }
+.page-admin .import summary { color: var(--gold); }
+.page-admin .notice-bar { -webkit-backdrop-filter: blur(8px); backdrop-filter: blur(8px); }
+
+/* ---------- home: background music button ---------- */
+.music-btn {
+  position: fixed; right: 18px; bottom: 18px; z-index: 60;
+  display: grid; place-items: center; width: 50px; height: 50px; border-radius: 50%; cursor: pointer;
+  color: var(--gold); background: rgba(10, 24, 54, .62); border: 1px solid rgba(255, 255, 255, .25);
+  -webkit-backdrop-filter: blur(8px); backdrop-filter: blur(8px);
+  box-shadow: 0 10px 26px rgba(3, 10, 30, .4); transition: transform .15s, background .15s;
+}
+.music-btn:hover { transform: scale(1.06); background: rgba(20, 40, 84, .75); }
+.music-btn:focus-visible { outline: 3px solid var(--gold); outline-offset: 3px; }
+.music-btn .icon { width: 22px; height: 22px; }
+.music-btn[aria-pressed="false"] { color: rgba(240, 244, 255, .6); }
+.music-bars { position: absolute; right: 9px; bottom: 9px; display: flex; align-items: flex-end; gap: 1.5px; height: 9px; opacity: 0; transition: opacity .3s; }
+.music-btn.on .music-bars { opacity: 1; }
+.music-bars i { width: 2px; height: 100%; border-radius: 1px; background: var(--gold); transform-origin: bottom; animation: eq .8s ease-in-out infinite alternate; }
+.music-bars i:nth-child(2) { animation-delay: -.3s; }
+.music-bars i:nth-child(3) { animation-delay: -.55s; }
+@keyframes eq { from { transform: scaleY(.25); } to { transform: scaleY(1); } }
+
 /* ---------- footer & toasts ---------- */
 .footer { text-align: center; color: #7c8a84; font-size: .85rem; padding: 0 1rem 2.5rem; background: #e4ebef; }
 /* home: the field ends with a fence, lamp posts and a snowman */
@@ -952,6 +1015,8 @@ select.dark-input option { color: #111; }
   .swatches { gap: .45rem; }
   .swatch { width: 34px; height: 34px; }
   .grid-2, .stats { grid-template-columns: 1fr; }
+  .page-admin .nav .lights { display: none; }
+  .music-btn { right: 12px; bottom: 12px; width: 44px; height: 44px; }
 }
 @media (prefers-reduced-motion: reduce) {
   *, *::before, *::after { animation: none !important; transition: none !important; }

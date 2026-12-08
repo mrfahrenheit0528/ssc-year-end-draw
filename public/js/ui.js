@@ -98,27 +98,32 @@ export async function logout(to = '/') {
   location.replace(to);
 }
 
-// Asks first, in a small glass dialog; signs out only if the visitor confirms.
-export function confirmLogout(to = '/') {
-  const dlg = h('dialog', { class: 'confirm-dlg', 'aria-labelledby': 'confirm-title' });
-  const done = () => dlg.close();
-  const yes = h('button', { class: 'btn btn-primary', type: 'button' }, icon('logout'), 'Sign out');
-  yes.addEventListener('click', async () => {
-    setBusy(yes, true, 'Signing out…');
-    await logout(to);
+// A yes/no question in a small glass dialog, in place of the browser's confirm().
+// Resolves true if the visitor confirms. opts: { title, text, yes, icon, danger }
+export function ask({ title, text = '', yes = 'OK', icon: iconName = 'help', danger = false }) {
+  return new Promise((resolve) => {
+    let answer = false;
+    const dlg = h('dialog', { class: 'confirm-dlg' + (danger ? ' is-danger' : ''), 'aria-labelledby': 'confirm-title' });
+    const yesBtn = h('button', { class: 'btn btn-primary', type: 'button', onclick: () => { answer = true; dlg.close(); } }, yes);
+    const noBtn = h('button', { class: 'btn btn-glass', type: 'button', onclick: () => dlg.close() }, 'Cancel');
+    dlg.append(
+      h('span', { class: 'confirm-icon', 'aria-hidden': 'true' }, icon(iconName)),
+      h('h2', { id: 'confirm-title' }, title),
+      text ? h('p', { class: 'muted' }, text) : null,
+      h('div', { class: 'confirm-actions' }, noBtn, yesBtn),
+    );
+    dlg.addEventListener('click', (e) => { if (e.target === dlg) dlg.close(); }); // click outside = cancel
+    dlg.addEventListener('close', () => { dlg.remove(); resolve(answer); });
+    document.body.append(dlg);
+    dlg.showModal();
+    noBtn.focus(); // Enter by accident doesn't confirm
   });
-  dlg.append(
-    h('span', { class: 'confirm-icon', 'aria-hidden': 'true' }, icon('logout')),
-    h('h2', { id: 'confirm-title' }, 'Sign out?'),
-    h('p', { class: 'muted' }, 'You can sign back in any time.'),
-    h('div', { class: 'confirm-actions' }, h('button', { class: 'btn btn-glass', type: 'button', onclick: done }, 'Cancel'), yes),
-  );
-  dlg.addEventListener('click', (e) => { if (e.target === dlg) done(); }); // click outside
-  dlg.addEventListener('close', () => dlg.remove());
-  document.body.append(dlg);
-  dlg.showModal();
-  dlg.querySelector('.btn-glass').focus();
 }
+
+export async function confirmLogout(to = '/') {
+  if (await ask({ title: 'Sign out?', text: 'You can sign back in any time.', yes: 'Sign out', icon: 'logout' })) await logout(to);
+}
+
 
 // ---------- icons (our own static SVG markup only, never user text) ----------
 const ICON_PATHS = {
@@ -132,6 +137,10 @@ const ICON_PATHS = {
   search: '<circle cx="11" cy="11" r="7"/><path d="M20 20l-3.5-3.5"/>',
   shield: '<path d="M12 3l7 3v6c0 4.5-3 7.6-7 9-4-1.4-7-4.5-7-9V6z"/><path d="M9 12l2 2 4-4"/>',
   edit: '<path d="M4 20h4L19 9l-4-4L4 16z"/><path d="M13.5 6.5l4 4"/>',
+  help: '<circle cx="12" cy="12" r="9"/><path d="M9.5 9.5a2.5 2.5 0 1 1 3.5 2.3c-.6.3-1 .9-1 1.6v.6M12 17.2v.3"/>',
+  trash: '<path d="M4 7h16M10 11v6M14 11v6M6 7l1 13h10l1-13M9 7V4h6v3"/>',
+  eraser: '<path d="M8 20h12M5.5 14.5l8-8 5 5-8 8H8z"/><path d="M10 9.9l5 5"/>',
+  key: '<circle cx="8" cy="15" r="4"/><path d="M11 12l9-9M16 7l3 3M14 9l2 2"/>',
   logout: '<path d="M15 4h3a2 2 0 0 1 2 2v12a2 2 0 0 1-2 2h-3"/><path d="M10 17l-5-5 5-5M5 12h11"/>',
   user: '<circle cx="12" cy="8" r="4"/><path d="M4 21c0-4.4 3.6-7.5 8-7.5s8 3.1 8 7.5"/>',
   pin: '<path d="M9 3.5h6l-.9 5.6 3.4 3.4v2H6.5v-2l3.4-3.4z" fill="currentColor"/><path d="M12 14.5V21"/>',

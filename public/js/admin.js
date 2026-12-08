@@ -1,4 +1,4 @@
-import { $, h, api, toast, setBusy, showError, getMe, confirmLogout, startSnow, icon, brand } from './ui.js';
+import { $, h, api, toast, setBusy, showError, getMe, confirmLogout, ask, startSnow, icon, brand } from './ui.js';
 import { deriveAuthKey, randomSalt } from './crypto-core.js';
 import { startMusic } from './music.js';
 
@@ -118,13 +118,13 @@ function renderMembers() {
     h('td', {}, u.cardDone ? h('span', { class: 'yes' }, 'Done') : h('span', { class: 'no' }, '—')),
     h('td', { class: 'actions' },
       u.cardDone ? action('Clear card', '', async () => {
-        if (!confirm(`Clear ${u.name}'s card? They will need to decorate it again.`)) return;
+        if (!await ask({ title: `Clear ${u.name}’s card?`, text: 'They will need to decorate it again.', yes: 'Clear card', icon: 'eraser', danger: true })) return;
         await api('/admin/card-clear', { method: 'POST', body: { id: u.id } });
         toast(`${u.nickname}'s card was cleared`);
         load();
       }) : null,
       action('Remove', 'btn-danger', async () => {
-        if (!confirm(`Remove ${u.name} completely? Their card is deleted too.`)) return;
+        if (!await ask({ title: `Remove ${u.name}?`, text: 'They are removed completely, and their card is deleted too.', yes: 'Remove', icon: 'trash', danger: true })) return;
         await api('/admin/user-delete', { method: 'POST', body: { id: u.id } });
         toast(`${u.nickname} was removed`);
         load();
@@ -137,13 +137,13 @@ function renderAdmins() {
   $('#admins').replaceChildren(...data.admins.map((u) => {
     const self = u.id === me.id;
     const reset = action('Reset password', '', async () => {
-      if (!confirm(`Reset the admin account ${u.adminId}? It will use the first-time password again until a new one is set.`)) return;
+      if (!await ask({ title: `Reset ${u.adminId}?`, text: 'This admin account goes back to the first-time password until a new one is set.', yes: 'Reset password', icon: 'key', danger: true })) return;
       await api('/admin/user-reset', { method: 'POST', body: { id: u.id } });
       toast(`${u.adminId} was reset`);
       load();
     });
     const del = action('Remove', 'btn-danger', async () => {
-      if (!confirm(`Remove the admin account ${u.adminId}?`)) return;
+      if (!await ask({ title: `Remove ${u.adminId}?`, text: 'This admin account will no longer be able to sign in.', yes: 'Remove', icon: 'trash', danger: true })) return;
       await api('/admin/user-delete', { method: 'POST', body: { id: u.id } });
       toast(`${u.adminId} was removed`);
       load();

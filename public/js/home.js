@@ -40,7 +40,7 @@ function render() {
   const ready = people.filter((p) => p.done).length;
 
   const search = h('input', {
-    type: 'search', placeholder: 'Search by name or nickname…', 'aria-label': 'Search wishlists',
+    type: 'search', placeholder: 'Search by nickname…', 'aria-label': 'Search wishlists',
     autocomplete: 'off', class: 'search',
   });
   const grid = h('div', { class: 'wish-grid' });
@@ -58,7 +58,7 @@ function render() {
   let pinCard = null;
   if (pinned) {
     const body = h('div', { hidden: true }, h('h3', { class: 'match-name' }, pinned.nickname),
-      h('p', { class: 'muted' }, pinned.name), h('div', { class: 'wish-view' }, ...wishBody(pinned)));
+      h('div', { class: 'wish-view' }, ...wishBody(pinned)));
     const toggle = h('button', { class: 'btn btn-small', type: 'button' }, 'Show');
     toggle.addEventListener('click', () => {
       body.hidden = !body.hidden;
@@ -86,9 +86,9 @@ function render() {
       scrollTo({ top: 0, behavior: 'smooth' });
     });
     const card = h('article', { class: 'wish-card' + (p.done ? '' : ' wish-empty') },
-      h('h3', {}, p.nickname), h('p', { class: 'wish-name' }, p.name),
+      h('h3', {}, p.nickname),
       ...wishBody(p), h('div', { class: 'wish-actions' }, pin));
-    card.dataset.search = `${p.nickname} ${p.name}`.toLowerCase();
+    card.dataset.search = p.nickname.toLowerCase();
     return card;
   });
   grid.replaceChildren(...cards);

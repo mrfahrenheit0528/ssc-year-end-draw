@@ -4,7 +4,7 @@ The Supreme Student Council's year-end gift exchange site. The draw itself happe
 
 ## Features
 
-- **Wishlists are the main page.** Anyone with the link can browse everyone's wishlists, with a search by name or nickname, plus a party countdown.
+- **Wishlists are the main page.** Anyone with the link can browse everyone's wishlists, with a search by nickname (full names are not shown), plus a party countdown.
 - **Members log in with their student number only** (top-right "Log in" button). On their account page they edit their wishlist (1–5 items plus notes) and nickname.
 - **"This is my monito/monita".** After the face-to-face draw, a member can pin who they drew. The pin is saved only on their own device (never sent to the server) and stays hidden until they tap "Show".
 - **Admin panel at `/admin`**, not linked from the main site, with its own password login. Add or import members, see who has logged in and who still has no wishlist, clear an inappropriate wishlist, and remove members.
@@ -34,8 +34,8 @@ To deploy on the Oracle Cloud server, see **[DEPLOY.md](DEPLOY.md)**.
 
 | What | Who can see it |
 |---|---|
-| Names, nicknames and wishlists | Anyone with the site link (don't put anything private in a wishlist) |
-| Student numbers | Only the admin |
+| Nicknames and wishlists | Anyone with the site link (don't put anything private in a wishlist) |
+| Full names and student numbers | Only the admin |
 | Who your monito/monita is | Only you, on your own device |
 | Admin password | Nobody. It is hashed in the browser; the server only stores an scrypt hash of a derived key. |
 

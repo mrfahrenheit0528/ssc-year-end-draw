@@ -151,10 +151,11 @@ const route = (method, p, opts, handler) => routes.set(`${method} ${p}`, { ...op
 // --- public: everyone's wishlists (no login needed) ---
 route('GET', '/api/wishlists', {}, () => ({
   partyAt: PARTY_AT,
-  people: db.prepare(`SELECT id, name, nickname, wishlist, wishlist_done FROM users
-                      WHERE role = 'member' ORDER BY nickname COLLATE NOCASE, name COLLATE NOCASE`).all()
+  // Nicknames only: full names and student numbers are not public.
+  people: db.prepare(`SELECT id, nickname, wishlist, wishlist_done FROM users
+                      WHERE role = 'member' ORDER BY nickname COLLATE NOCASE, id`).all()
     .map((r) => ({
-      id: r.id, name: r.name, nickname: r.nickname, done: !!r.wishlist_done,
+      id: r.id, nickname: r.nickname, done: !!r.wishlist_done,
       ...(r.wishlist_done ? parseWishlist(r.wishlist) : { items: [], notes: '' }),
     })),
 }));

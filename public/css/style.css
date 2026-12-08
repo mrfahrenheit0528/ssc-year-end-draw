@@ -182,7 +182,7 @@ legend { font-weight: 600; font-size: .93rem; padding: 0 .3rem; }
   background: var(--paper); border-radius: 14px; padding: 1.1rem 1.2rem 1rem;
   box-shadow: var(--shadow); border-top: 5px solid var(--gold);
 }
-.wish-card h3 { margin: 0; color: var(--berry); font-size: 1.25rem; }
+.wish-card h3 { margin: 0 0 .7rem; color: var(--berry); font-size: 1.25rem; }
 .wish-name { font-size: .85rem; color: var(--muted); margin: 0 0 .7rem; }
 .wish-items { margin: 0 0 .4rem; padding-left: 1.3rem; overflow-wrap: anywhere; }
 .wish-items li { margin-bottom: .2rem; }

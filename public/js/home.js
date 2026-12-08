@@ -63,8 +63,10 @@ if (!member && !admin) cta.append(h('a', { class: 'cta-link', href: signInUrl('/
 }
 
 // ---------- pin: the officer you drew (saved only on this device) ----------
+// Admins don't draw anyone, so they get no pins.
 const PIN = 'pinned-officer';
-const getPin = () => Number(localStorage.getItem(PIN)) || null;
+const canPin = !admin;
+const getPin = () => (canPin && Number(localStorage.getItem(PIN))) || null;
 const setPin = (id) => (id ? localStorage.setItem(PIN, String(id)) : localStorage.removeItem(PIN));
 function togglePin(p) {
   if (getPin() === p.id) {
@@ -104,7 +106,7 @@ function tileFor(p, i = 0) {
   const wrap = h('div', { class: 'tile-wrap' + (pinned ? ' is-pinned' : '') }, tile);
   wrap.dataset.search = p.nickname.toLowerCase();
   if (isMe) wrap.append(h('span', { class: 'chip-you' }, 'You'));
-  else {
+  else if (canPin) {
     wrap.append(h('button', {
       class: 'pin' + (pinned ? ' on' : ''), type: 'button',
       title: pinned ? 'Unpin' : 'Pin as the officer I drew',
@@ -166,7 +168,7 @@ function openViewer(p, fromTile) {
   const actions = h('div', { class: 'viewer-actions' },
     isMe
       ? h('a', { class: 'pill pill-light', href: '/decorate' }, icon('edit'), 'Edit my wishlist')
-      : h('button', {
+      : canPin && h('button', {
         class: 'pill pill-light' + (pinned ? ' on' : ''), type: 'button',
         onclick: () => { togglePin(p); dlg.close(); },
       }, pinImg('pin-small'), pinned ? 'Unpin' : 'Pin as the officer I drew'));

@@ -1,4 +1,4 @@
-import { $, h, api, toast, fmtDate, countdown, getMe, logout, startSnow, icon, brand, signInUrl } from './ui.js';
+import { $, h, api, toast, fmtDate, countdown, getMe, confirmLogout, startSnow, icon, brand, signInUrl } from './ui.js';
 import { startMusic } from './music.js';
 import { renderTile, renderEnvelope } from './cardview.js';
 import { DEFAULT_DESIGN } from './designs.js';
@@ -15,7 +15,7 @@ const member = me?.role === 'member' ? me : null;
 const admin = me?.role === 'admin' ? me : null;
 const actions = h('div', { class: 'nav-actions' });
 if (member || admin) {
-  actions.append(h('button', { class: 'icon-btn', type: 'button', title: 'Sign out', 'aria-label': 'Sign out', onclick: () => logout() }, icon('logout')));
+  actions.append(h('button', { class: 'icon-btn', type: 'button', title: 'Sign out', 'aria-label': 'Sign out', onclick: () => confirmLogout() }, icon('logout')));
 }
 $('#nav').replaceChildren(brand(), actions);
 

@@ -1,4 +1,4 @@
-import { $, h, api, toast, setBusy, showError, getMe, logout, startSnow, icon, brand } from './ui.js';
+import { $, h, api, toast, setBusy, showError, getMe, confirmLogout, startSnow, icon, brand } from './ui.js';
 import { deriveAuthKey, randomSalt } from './crypto-core.js';
 import { startMusic } from './music.js';
 
@@ -69,7 +69,7 @@ function startPanel() {
   const lights = h('ol', { class: 'lights', 'aria-hidden': 'true' }, ...Array.from({ length: 6 }, () => h('li', { class: 'on' })));
   $('#nav').replaceChildren(brand(), lights, h('div', { class: 'nav-actions' },
     h('a', { class: 'pill', href: '/' }, 'View the cards'),
-    h('button', { class: 'icon-btn', type: 'button', title: 'Sign out', 'aria-label': 'Sign out', onclick: () => logout('/admin') }, icon('logout'))));
+    h('button', { class: 'icon-btn', type: 'button', title: 'Sign out', 'aria-label': 'Sign out', onclick: () => confirmLogout('/admin') }, icon('logout'))));
   $('#admin-id').textContent = me.adminId;
   load().catch((e) => toast(e.message, 'error'));
 }
@@ -158,7 +158,6 @@ function renderAdmins() {
   }));
 }
 
-$('#logout').addEventListener('click', () => logout('/admin'));
 
 $('#pw-form').addEventListener('submit', async (ev) => {
   ev.preventDefault();

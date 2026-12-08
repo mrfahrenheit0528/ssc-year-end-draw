@@ -98,6 +98,28 @@ export async function logout(to = '/') {
   location.replace(to);
 }
 
+// Asks first, in a small glass dialog; signs out only if the visitor confirms.
+export function confirmLogout(to = '/') {
+  const dlg = h('dialog', { class: 'confirm-dlg', 'aria-labelledby': 'confirm-title' });
+  const done = () => dlg.close();
+  const yes = h('button', { class: 'btn btn-primary', type: 'button' }, icon('logout'), 'Sign out');
+  yes.addEventListener('click', async () => {
+    setBusy(yes, true, 'Signing out…');
+    await logout(to);
+  });
+  dlg.append(
+    h('span', { class: 'confirm-icon', 'aria-hidden': 'true' }, icon('logout')),
+    h('h2', { id: 'confirm-title' }, 'Sign out?'),
+    h('p', { class: 'muted' }, 'You can sign back in any time.'),
+    h('div', { class: 'confirm-actions' }, h('button', { class: 'btn btn-glass', type: 'button', onclick: done }, 'Cancel'), yes),
+  );
+  dlg.addEventListener('click', (e) => { if (e.target === dlg) done(); }); // click outside
+  dlg.addEventListener('close', () => dlg.remove());
+  document.body.append(dlg);
+  dlg.showModal();
+  dlg.querySelector('.btn-glass').focus();
+}
+
 // ---------- icons (our own static SVG markup only, never user text) ----------
 const ICON_PATHS = {
   arrowRight: '<path d="M5 12h14M13 6l6 6-6 6"/>',

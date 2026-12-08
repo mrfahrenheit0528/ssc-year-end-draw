@@ -670,6 +670,27 @@ dialog::backdrop { background: rgba(4, 14, 10, .72); backdrop-filter: blur(6px);
   box-shadow: 0 30px 80px rgba(0, 0, 0, .45); text-align: center;
 }
 .sheet-dialog[open] { animation: pop .3s ease-out; }
+/* small yes/no question in frosted glass (sign out) */
+.confirm-dlg {
+  width: min(360px, 90vw); padding: 2rem 1.8rem 1.6rem; text-align: center;
+  background: linear-gradient(160deg, rgba(40, 66, 120, .55), rgba(10, 24, 54, .6));
+  border: 1px solid rgba(255, 255, 255, .22); border-radius: 24px;
+  -webkit-backdrop-filter: blur(18px) saturate(1.3); backdrop-filter: blur(18px) saturate(1.3);
+  box-shadow: 0 30px 80px rgba(0, 0, 0, .45), inset 0 1px 0 rgba(255, 255, 255, .18);
+}
+.confirm-dlg[open] { animation: pop .25s ease-out; }
+.confirm-dlg::backdrop { background: rgba(4, 10, 28, .45); -webkit-backdrop-filter: blur(4px); backdrop-filter: blur(4px); }
+.confirm-dlg h2 { font-size: 1.45rem; margin: .2rem 0 .3rem; }
+.confirm-dlg p { margin-bottom: 1.5rem; }
+.confirm-icon {
+  display: inline-grid; place-items: center; width: 54px; height: 54px; border-radius: 50%;
+  color: var(--gold); background: rgba(227, 185, 100, .14); border: 1px solid rgba(227, 185, 100, .35);
+}
+.confirm-icon .icon { width: 24px; height: 24px; }
+.confirm-actions { display: grid; grid-template-columns: 1fr 1fr; gap: .7rem; }
+.confirm-actions .btn { width: 100%; justify-content: center; gap: .45rem; }
+.btn-glass { color: var(--text); background: rgba(255, 255, 255, .1); border: 1px solid rgba(255, 255, 255, .25); }
+.btn-glass:hover { background: rgba(255, 255, 255, .18); }
 .sheet-dialog h2, .sheet h1 { font-size: 1.6rem; margin-bottom: .5rem; }
 .sheet { text-align: left; }
 .dlg-close {

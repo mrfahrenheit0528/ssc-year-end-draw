@@ -1,5 +1,5 @@
 // Put an account back to "first login" (shared password), from the server's command line.
-// Use this if the admin forgets the admin password.
+// Use this if someone forgets their password (or the admin forgets the admin password).
 //   npm run reset-account -- ADMIN
 import { db } from '../server/db.js';
 import { resetUser, studentId } from '../server/users.js';

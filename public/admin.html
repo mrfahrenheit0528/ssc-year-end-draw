@@ -14,7 +14,7 @@
     <div class="topbar-inner">
       <div>
         <p class="eyebrow">Admin panel · <span id="admin-id"></span></p>
-        <h1>Year-End Draw control room</h1>
+        <h1>Year-End Draw admin</h1>
       </div>
       <div class="topbar-actions">
         <button id="logout" class="btn btn-ghost" type="button">Log out</button>
@@ -24,14 +24,9 @@
 
   <main class="container admin">
     <section class="card">
-      <h2>What you can and can't see</h2>
-      <p class="muted">You can see who has joined, who has a wishlist, and how many letters exist. You <strong>cannot</strong> see who drew whom, what any letter says, or who sent it. The system was built that way on purpose.</p>
+      <h2>Wishlist progress</h2>
       <div class="stats" id="stats"></div>
-    </section>
-
-    <section class="card">
-      <h2>The drawing period 🎲</h2>
-      <div id="draw-panel"></div>
+      <div id="progress-panel"></div>
     </section>
 
     <section class="card">
@@ -40,7 +35,6 @@
         <label>Event title <input id="s-title" maxlength="80" required></label>
         <label>Gift budget (e.g. ₱300–₱500) <input id="s-budget" maxlength="60"></label>
         <label>Party date &amp; time (Philippine time) <input id="s-party" type="datetime-local" required></label>
-        <label>Sealed letters open at (Philippine time) <input id="s-unlock" type="datetime-local" required></label>
         <p id="s-err" class="error" role="alert" hidden></p>
         <div><button class="btn btn-primary" type="submit">Save settings</button></div>
       </form>
@@ -52,7 +46,7 @@
       </div>
       <div class="table-wrap">
         <table class="members">
-          <thead><tr><th>Name</th><th>Nickname</th><th>Student ID</th><th>Status</th><th>Wishlist</th><th>Drew</th><th></th></tr></thead>
+          <thead><tr><th>Name</th><th>Nickname</th><th>Student ID</th><th>Status</th><th>Wishlist</th><th></th></tr></thead>
           <tbody id="members"></tbody>
         </table>
       </div>
@@ -65,7 +59,7 @@
         <label>Full name <input id="a-name" maxlength="80" required></label>
         <label>Nickname <input id="a-nick" maxlength="30" placeholder="Defaults to first name"></label>
         <label>Account type
-          <select id="a-role"><option value="member">Officer / adviser (joins the draw)</option><option value="admin">Admin account (manages only)</option></select>
+          <select id="a-role"><option value="member">Officer / adviser (has a wishlist)</option><option value="admin">Admin account (manages only)</option></select>
         </label>
         <p id="a-err" class="error" role="alert" hidden></p>
         <div><button class="btn btn-primary" type="submit">Add member</button></div>
@@ -82,7 +76,7 @@
     </section>
     <section class="card">
       <h2>Admin accounts</h2>
-      <p class="muted">Admin accounts manage the event only. They don’t join the draw, don’t have a wishlist, and can’t send or receive letters. Officers who are also admins use their own separate member account for that.</p>
+      <p class="muted">Admin accounts manage the site only and don’t have a wishlist. Officers who are also admins use their own separate member account for their wishlist.</p>
       <div class="table-wrap">
         <table class="members">
           <thead><tr><th>Login ID</th><th>Name</th><th>Status</th><th></th></tr></thead>

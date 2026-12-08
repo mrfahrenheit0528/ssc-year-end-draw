@@ -1,7 +1,5 @@
 // Small shared helpers for every page. All user text is inserted with
-// textContent (never innerHTML) so nobody can inject code through a letter.
-
-import { loadKey, clearKeys } from './keystore.js';
+// textContent (never innerHTML) so nobody can inject code through a wishlist.
 
 export const $ = (sel, root = document) => root.querySelector(sel);
 
@@ -39,23 +37,6 @@ export async function api(path, { method = 'GET', body } = {}) {
   return data;
 }
 
-// Sending a letter: no cookies, no referrer — the server can't tell who you are.
-export async function anonSend(body) {
-  const res = await fetch('/anon/send', {
-    method: 'POST',
-    credentials: 'omit',
-    referrerPolicy: 'no-referrer',
-    cache: 'no-store',
-    headers: { 'Content-Type': 'application/json' },
-    body: JSON.stringify(body),
-  });
-  if (!res.ok) {
-    let msg = 'Could not send the letter';
-    try { msg = (await res.json()).error || msg; } catch { /* empty */ }
-    throw new Error(msg);
-  }
-}
-
 export function toast(message, kind = 'info') {
   let box = $('#toasts');
   if (!box) { box = h('div', { id: 'toasts', 'aria-live': 'polite' }); document.body.append(box); }
@@ -87,12 +68,6 @@ export function fmtDate(iso) {
     timeZone: TZ, weekday: 'short', month: 'long', day: 'numeric', hour: 'numeric', minute: '2-digit',
   });
 }
-export function fmtShort(ms) {
-  return new Date(ms).toLocaleString('en-PH', {
-    timeZone: TZ, month: 'short', day: 'numeric', hour: 'numeric', minute: '2-digit',
-  });
-}
-
 // Live countdown text, e.g. "10d 4h 12m 3s". Calls onDone once when it reaches zero.
 export function countdown(el, targetIso, serverOffset = 0, onDone) {
   const target = Date.parse(targetIso);
@@ -113,8 +88,8 @@ export function countdown(el, targetIso, serverOffset = 0, onDone) {
   return setInterval(tick, 1000);
 }
 
-// Logged-in pages: get state + the unlocked private key, or send to the right page.
-export async function requireUnlocked() {
+// Member pages: logged in as a member who has finished setting up.
+export async function requireMember() {
   let state;
   try {
     state = await api('/state');
@@ -124,13 +99,12 @@ export async function requireUnlocked() {
   }
   if (state.me.status !== 'active') { location.replace('/setup'); throw new Error('setup'); }
   if (state.me.role === 'admin') { location.replace('/admin'); throw new Error('admin'); }
-  const key = await loadKey(state.me.id);
-  if (!key) { await logout('/?locked=1'); throw new Error('locked'); }
+  if (!state.me.wishlistDone) { location.replace('/setup#wishlist'); throw new Error('wishlist'); }
   state.serverOffset = state.serverNow - Date.now();
-  return { state, key };
+  return state;
 }
 
-// Admin pages: logged in as an admin account (no letter keys needed).
+// Admin pages: logged in as an admin account.
 export async function requireAdmin() {
   let state;
   try {
@@ -153,7 +127,6 @@ export function homeFor(me) {
 
 export async function logout(to = '/') {
   try { await api('/logout', { method: 'POST', body: {} }); } catch { /* ignore */ }
-  await clearKeys();
   location.replace(to);
 }
 

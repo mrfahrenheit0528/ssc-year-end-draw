@@ -1,11 +1,11 @@
-// Preview the site with sample members and letters.
+// Preview the site with sample members and wishlists.
 //   npm run demo            start (creates sample data the first time)
 //   npm run demo -- --reset start over with fresh sample data
 // Uses its own database (data/demo.db), separate from the real one.
 
 import { spawn } from 'node:child_process';
 import { existsSync, rmSync } from 'node:fs';
-import * as C from '../public/js/crypto-core.js';
+import { randomSalt, deriveAuthKey } from '../public/js/crypto-core.js';
 
 const PORT = process.env.PORT || '3000';
 const BASE = `http://127.0.0.1:${PORT}`;
@@ -36,6 +36,7 @@ const MEMBERS = [
   ['2026-0006', 'Patricia Gomez', 'Pat', '', MEMBER_PW],
   ['2026-0007', 'Rafael Mendoza', 'Raf', '', MEMBER_PW],
   ['2026-0008', 'Bea Navarro', 'Bea', '', null], // left on the shared password to try first login
+  ['2026-0009', 'Kevin Castillo', 'Kev', '', MEMBER_PW], // logged in, no wishlist yet
 ];
 const WISHES = [
   [['Black coffee tumbler', 'Any book by Bob Ong', 'Desk plant (succulent)'], 'Not a fan of scented stuff.'],
@@ -59,72 +60,34 @@ async function call(cookie, path, body, method = body ? 'POST' : 'GET') {
 }
 
 async function seed() {
-  // Add the sample members straight into the demo database.
+  // Add the sample members and the separate admin account straight into the demo database.
   const { DatabaseSync } = await import('node:sqlite');
   const db = new DatabaseSync(DB);
   const ins = db.prepare('INSERT OR IGNORE INTO users (student_id, name, nickname, role) VALUES (?, ?, ?, ?)');
   for (const [sid, name, nick, role] of MEMBERS) ins.run(sid, name, nick, role || 'member');
+  ins.run('ADMIN', 'SSC Admin', 'Admin', 'admin');
   db.close();
-  function db2Insert() {
-    const d = new DatabaseSync(DB);
-    d.prepare("INSERT OR IGNORE INTO users (student_id, name, nickname, role) VALUES ('ADMIN', 'SSC Admin', 'Admin', 'admin')").run();
-    d.close();
-  }
 
-  // The separate admin account (manages only, not in the draw).
-  db2Insert();
-  let { cookie: adminCookie } = await call(null, '/api/login', { studentId: 'ADMIN', password: SHARED });
-  const adminSalt = C.randomSalt();
-  const ak = await C.deriveFromSecret(ADMIN_PW, adminSalt);
-  await call(adminCookie, '/api/setup-admin', { salt: adminSalt, authKey: ak.authKey });
+  const setUp = async (sid, pw, nickname) => {
+    const { cookie } = await call(null, '/api/login', { studentId: sid, password: SHARED });
+    const salt = randomSalt();
+    await call(cookie, '/api/setup', { salt, authKey: await deriveAuthKey(pw, salt), nickname });
+    return cookie;
+  };
 
-  const accounts = [];
+  const adminCookie = await setUp('ADMIN', ADMIN_PW);
   for (const [i, [sid, , nick, , pw]] of MEMBERS.entries()) {
     if (!pw) continue;
-    let { cookie } = await call(null, '/api/login', { studentId: sid, password: SHARED });
-    const kp = await C.generateKeyPair();
-    const salt = C.randomSalt();
-    const k = await C.deriveFromSecret(pw, salt);
-    const recSalt = C.randomSalt();
-    const rk = await C.deriveFromSecret(C.makeRecoveryCode(), recSalt);
-    const { data } = await call(cookie, '/api/setup', {
-      nickname: nick, salt, authKey: k.authKey, pubKey: await C.exportPublic(kp.publicKey),
-      wrappedPriv: await C.wrapPrivate(kp.privateKey, k.wrapKey),
-      recSalt, recAuthKey: rk.authKey, recWrappedPriv: await C.wrapPrivate(kp.privateKey, rk.wrapKey),
-    });
-    const [items, notes] = WISHES[i];
-    await call(cookie, '/api/wishlist', { items, notes }, 'PUT');
-    accounts.push({ id: data.me.id, nick, key: kp.privateKey, cookie });
+    const cookie = await setUp(sid, pw, nick);
+    if (WISHES[i]) {
+      const [items, notes] = WISHES[i];
+      await call(cookie, '/api/wishlist', { items, notes }, 'PUT');
+    }
   }
 
   await call(adminCookie, '/api/admin/settings', {
-    title: 'SSC Year-End Draw 2026', budget: '₱300 – ₱500',
-    partyAt: '2026-12-19T18:00:00+08:00', unlockAt: '2026-12-19T18:00:00+08:00',
+    title: 'SSC Year-End Draw 2026', budget: '₱300 – ₱500', partyAt: '2026-12-19T18:00:00+08:00',
   }, 'PUT');
-
-  const juan = accounts[0];
-  const { data: dir } = await call(juan.cookie, '/api/directory');
-  const pub = new Map(dir.people.map((p) => [p.id, p.pubKey]));
-  const { data: sk } = await call(juan.cookie, '/api/send-key');
-  const send = async (from, to, text, { sign = false, sealed = false } = {}) => {
-    const sentAt = Date.now() - Math.floor(Math.random() * 36e5 * 20);
-    const payload = { v: 1, text, sentAt };
-    if (sign) {
-      const msg = JSON.stringify(['ssc-yearend-letter', to.id, text, sentAt]);
-      payload.from = { id: from.id, proof: await C.revealProof(from.key, pub.get(to.id), msg) };
-    }
-    await fetch(BASE + '/anon/send', {
-      method: 'POST', headers: { 'Content-Type': 'application/json' },
-      body: JSON.stringify({ key: sk.key, to: to.id, sealed, payload: await C.sealTo(pub.get(to.id), JSON.stringify(payload)) }),
-    });
-  };
-  const [, mia, carlo, andi, migs, pat] = accounts;
-  await send(mia, juan, 'Thank you for leading us this year, Pres! The intramurals were a success because of you. Merry Christmas! 🎄', { sign: true });
-  await send(carlo, juan, 'Your jokes during our late-night meetings kept us all sane. Thank you!');
-  await send(andi, juan, 'I really admire how calm you stay when everything is chaotic. Keep shining ✨');
-  await send(migs, juan, 'Open this at the party… I have a confession 😳', { sealed: true });
-  await send(pat, juan, 'See you on the 19th! Wear something red 🎅', { sealed: true });
-  await send(juan, mia, 'You are the best secretary we could ask for. Salamat, Mia!', { sign: true });
 }
 
 if (fresh) {
@@ -140,6 +103,7 @@ console.log(`
   Demo running at ${BASE}  (press Ctrl+C to stop)
 
   Admin account:    ADMIN  /  ${ADMIN_PW}
-  Officers:         2026-0001 … 2026-0007  /  ${MEMBER_PW}   (2026-0001 Juan has sample letters)
-  First-time login: 2026-0008  /  ${SHARED}   (shared password, try the setup flow)
+  Officers:         2026-0001 … 2026-0007  /  ${MEMBER_PW}   (all have wishlists)
+                    2026-0009 Kev  /  ${MEMBER_PW}   (logged in, no wishlist yet)
+  First-time login: 2026-0008 Bea  /  ${SHARED}   (shared password, try the setup flow)
 `);

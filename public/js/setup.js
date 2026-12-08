@@ -1,9 +1,5 @@
-import { $, api, setBusy, showError, startSnow, toast } from './ui.js';
-import {
-  generateKeyPair, exportPublic, randomSalt, deriveFromSecret, wrapPrivate,
-  makeRecoveryCode, toNonExtractable,
-} from './crypto-core.js';
-import { saveKey, clearKeys } from './keystore.js';
+import { $, api, setBusy, showError, startSnow } from './ui.js';
+import { randomSalt, deriveAuthKey } from './crypto-core.js';
 import { wishlistForm } from './wishlist-form.js';
 
 startSnow();
@@ -16,14 +12,14 @@ try {
 }
 
 function show(step) {
-  for (const [n, id] of [[1, 'step-password'], [2, 'step-recovery'], [3, 'step-wishlist']]) {
+  for (const [n, id] of [[1, 'step-password'], [2, 'step-wishlist']]) {
     $('#' + id).hidden = n !== step;
     $('#st-' + n).className = n < step ? 'done' : n === step ? 'current' : '';
   }
 }
 
 function showWishlist() {
-  show(3);
+  show(2);
   if (state.settings.budget) {
     $('#budget-note').textContent = `Gift budget: ${state.settings.budget}`;
     $('#budget-note').hidden = false;
@@ -47,7 +43,7 @@ if (state) {
     $('#steps').hidden = true;
     $('#nickname-field').remove();
     $('#hello-name').textContent = 'Admin';
-    $('#step-password .lead').textContent = 'This is an admin account. It manages the event but doesn’t join the draw or receive letters. Choose a strong password you don’t use anywhere else.';
+    $('#step-password .lead').textContent = 'This is an admin account. It manages the event but doesn’t have a wishlist. Choose a strong password you don’t use anywhere else.';
   } else if (state.me.status === 'active') {
     if (state.me.wishlistDone && location.hash !== '#wishlist') location.replace('/home');
     else showWishlist();
@@ -62,75 +58,27 @@ $('#pw-form').addEventListener('submit', async (ev) => {
   ev.preventDefault();
   const err = $('#pw-err');
   showError(err, null);
+  const min = isAdmin ? 10 : 8;
   const pw1 = $('#pw1').value, pw2 = $('#pw2').value;
-  if (pw1.length < (isAdmin ? 10 : 8)) return showError(err, new Error(`Password must be at least ${isAdmin ? 10 : 8} characters`));
+  if (pw1.length < min) return showError(err, new Error(`Password must be at least ${min} characters`));
   if (pw1 !== pw2) return showError(err, new Error('The two passwords do not match'));
   const btn = ev.submitter || ev.target.querySelector('[type=submit]');
-  setBusy(btn, true, isAdmin ? 'Saving…' : 'Creating your keys…');
+  setBusy(btn, true, 'Saving…');
   try {
-    if (isAdmin) {
-      const salt = randomSalt();
-      const { authKey } = await deriveFromSecret(pw1, salt);
-      await api('/setup-admin', { method: 'POST', body: { salt, authKey } });
-      location.replace('/admin');
-      return;
-    }
-    // 1. Your personal key pair. The private half never leaves this browser unencrypted.
-    const { publicKey, privateKey } = await generateKeyPair();
-    // 2. Lock the private key with your password…
     const salt = randomSalt();
-    const pwKeys = await deriveFromSecret(pw1, salt);
-    // 3. …and separately with a recovery code.
-    const code = makeRecoveryCode();
-    const recSalt = randomSalt();
-    const recKeys = await deriveFromSecret(code, recSalt);
-
+    const authKey = await deriveAuthKey(pw1, salt);
     const { me } = await api('/setup', {
       method: 'POST',
-      body: {
-        nickname: $('#nickname').value,
-        salt,
-        authKey: pwKeys.authKey,
-        pubKey: await exportPublic(publicKey),
-        wrappedPriv: await wrapPrivate(privateKey, pwKeys.wrapKey),
-        recSalt,
-        recAuthKey: recKeys.authKey,
-        recWrappedPriv: await wrapPrivate(privateKey, recKeys.wrapKey),
-      },
+      body: { salt, authKey, nickname: isAdmin ? undefined : $('#nickname').value },
     });
-    await clearKeys();
-    await saveKey(me.id, await toNonExtractable(privateKey));
+    if (isAdmin) return location.replace('/admin');
     state.me = me;
-
-    $('#rec-code').textContent = code;
-    show(2);
+    // A reset account keeps its wishlist, so it can skip straight in.
+    if (me.wishlistDone) location.replace('/home');
+    else showWishlist();
   } catch (e) {
     showError(err, e);
   } finally {
     setBusy(btn, false);
   }
-});
-
-$('#copy-code').addEventListener('click', async () => {
-  try {
-    await navigator.clipboard.writeText($('#rec-code').textContent);
-    toast('Copied!', 'ok');
-  } catch {
-    toast('Could not copy. Please write it down instead.', 'error');
-  }
-});
-
-$('#download-code').addEventListener('click', () => {
-  const content = `SSC Year-End Draw 2026 — recovery code\nStudent ID: ${state.me.studentId}\n\n${$('#rec-code').textContent}\n\nKeep this private. Use it on the "Forgot your password?" page.\n`;
-  const a = document.createElement('a');
-  a.href = URL.createObjectURL(new Blob([content], { type: 'text/plain' }));
-  a.download = 'year-end-draw-recovery-code.txt';
-  a.click();
-  setTimeout(() => URL.revokeObjectURL(a.href), 1000);
-});
-
-$('#saved-it').addEventListener('change', (e) => { $('#rec-continue').disabled = !e.target.checked; });
-$('#rec-continue').addEventListener('click', () => {
-  $('#rec-code').textContent = '';
-  showWishlist();
 });

@@ -13,16 +13,15 @@
   <main class="card setup-card">
     <ol class="steps" id="steps" aria-label="Setup steps">
       <li id="st-1">Password</li>
-      <li id="st-2">Recovery code</li>
-      <li id="st-3">Wishlist</li>
+      <li id="st-2">Wishlist</li>
     </ol>
 
     <!-- Step 1 -->
     <section id="step-password" hidden>
       <h1>Welcome, <span id="hello-name"></span>! 🎅</h1>
-      <p class="lead">Make your own password. It also locks your mailbox: your letters can only be opened with it, so nobody else can read them, not even the admin.</p>
+      <p class="lead">First, make your own password. You'll use it with your student ID from now on.</p>
       <form id="pw-form">
-        <label id="nickname-field">Nickname (shown when you sign a letter)
+        <label id="nickname-field">Nickname (what everyone will see on your wishlist)
           <input id="nickname" maxlength="30" required>
         </label>
         <label>New password (at least 8 characters)
@@ -38,23 +37,9 @@
     </section>
 
     <!-- Step 2 -->
-    <section id="step-recovery" hidden>
-      <h1>Save your recovery code 🔑</h1>
-      <p class="lead">If you forget your password, this code is the <strong>only</strong> way to get back into your mailbox. The admin can't recover it for you.</p>
-      <p class="recovery-code" id="rec-code"></p>
-      <div class="row">
-        <button class="btn" id="copy-code" type="button">Copy</button>
-        <button class="btn" id="download-code" type="button">Download as file</button>
-      </div>
-      <p class="small muted">Take a screenshot, write it down, or keep the file. Don't share it with anyone.</p>
-      <label class="check"><input type="checkbox" id="saved-it"> I saved my recovery code</label>
-      <button class="btn btn-primary btn-block" id="rec-continue" type="button" disabled>Continue</button>
-    </section>
-
-    <!-- Step 3 -->
     <section id="step-wishlist" hidden>
       <h1>Your wishlist 🎁</h1>
-      <p class="lead">Help your Secret Santa pick the perfect gift. Wishlists aren't secret like letters are, so don't put anything private here. You can change it anytime.</p>
+      <p class="lead">Help your Secret Santa pick the perfect gift. Every council member can see wishlists, so don't put anything private here. You can change it anytime.</p>
       <p id="budget-note" class="note" hidden></p>
       <div id="wishlist-slot"></div>
     </section>

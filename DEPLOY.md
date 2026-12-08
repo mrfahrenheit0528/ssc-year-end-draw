@@ -44,7 +44,7 @@ sudo netfilter-persistent save
 
 You now have `ssc-yearend.duckdns.org` and `ssc-cspc.duckdns.org`. If you buy a real domain later, or the school gives you a `cspc.edu.ph` subdomain, just change the names in the Caddyfile below.
 
-> HTTPS is **required**: browsers only allow the encryption features on secure (https) pages.
+> HTTPS is **required**: passwords travel over it, and browsers only allow the password-hashing features on secure (https) pages.
 
 ## 4. Install Node.js and Caddy
 
@@ -135,7 +135,7 @@ sudo systemctl restart yearend
 
 ## After the event
 
-The letters are encrypted, but the server still has members' names and student IDs. Under the Data Privacy Act, delete what you no longer need after the party (for example, a week after):
+The server has members' names, student IDs and wishlists. Under the Data Privacy Act, delete what you no longer need after the party (for example, a week after):
 
 ```bash
 sudo systemctl stop yearend

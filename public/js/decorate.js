@@ -1,4 +1,4 @@
-import { $, h, api, toast, setBusy, getMe, startSnow, icon, googleLogo, signInUrl } from './ui.js';
+import { $, h, api, toast, setBusy, getMe, startSnow, icon, googleLogo, signInUrl, brand } from './ui.js';
 import { renderCard, renderTile, sealImg } from './cardview.js';
 import { CARDS, ENVELOPES, SEALS, FONTS, COLORS, DEFAULT_DESIGN, cleanDesign } from './designs.js';
 
@@ -23,13 +23,14 @@ let editing = false;
 const draft = loadDraft();
 
 async function save(card, btn) {
-  if (btn) setBusy(btn, true, 'Saving…');
+  const label = btn?.querySelector('.btn-festive-label');
+  if (label) { setBusy(label, true, 'Saving…'); btn.disabled = true; }
   try {
     await api('/card', { method: 'PUT', body: { nickname: card.nickname, items: card.items.filter(Boolean), notes: card.notes, design: card.design } });
     localStorage.removeItem(DRAFT);
     location.replace('/?saved=1');
   } catch (e) {
-    if (btn) setBusy(btn, false);
+    if (label) { setBusy(label, false); btn.disabled = false; }
     toast(e.message, 'error');
     if (!state) { state = card; history.replaceState(null, '', '/decorate'); start(); }
   }
@@ -43,18 +44,18 @@ function persist() {
 const STEPS = [stepName, stepWishlist, stepCard, stepStyle, stepEnvelope, stepSeal];
 let step = 0;
 
+const STEP_NAMES = ['Nickname', 'Wishlist', 'Card', 'Nickname style', 'Envelope', 'Seal'];
+
 function start() {
-  $('#flow-title').textContent = editing ? 'Edit card' : 'New card';
-  $('#back').append(icon('arrowLeft'));
+  $('#brand').replaceWith(brand());
   $('#close').append(icon('close'));
-  $('#back').addEventListener('click', () => (step > 0 ? go(step - 1) : location.assign('/')));
   go(0);
 }
 
 function go(n) {
   step = n;
-  $('#progress-bars').replaceChildren(...STEPS.map((_, i) => h('span', { class: i <= step ? 'on' : '' })));
-  $('#progress-count').textContent = `${step + 1} / ${STEPS.length}`;
+  // progress: a string of Christmas lights, lit up to the current step
+  $('#lights').replaceChildren(...STEPS.map((_, i) => h('li', { class: i < step ? 'on' : i === step ? 'on now' : '', title: STEP_NAMES[i] })));
   document.body.dataset.step = String(step);
   $('#flow').replaceChildren(...STEPS[step]().filter(Boolean));
   scrollTo({ top: 0 });
@@ -63,8 +64,8 @@ function go(n) {
 
 function nextButton(valid = () => true) {
   const last = step === STEPS.length - 1;
-  const btn = h('button', { class: 'btn btn-primary btn-wide', type: 'button' },
-    last ? 'Save my card' : 'Next', icon('arrowRight'));
+  const btn = h('button', { class: 'btn-festive btn-next', type: 'button' },
+    h('span', { class: 'btn-festive-label' }, last ? 'Save my wishlist' : 'Next', icon('arrowRight')));
   const check = () => { btn.disabled = !valid(); };
   btn.addEventListener('click', () => {
     if (!valid()) return;
@@ -76,7 +77,15 @@ function nextButton(valid = () => true) {
   return { btn, check };
 }
 
-const head = (title, sub) => [h('h1', { class: 'flow-h' }, title), sub ? h('p', { class: 'flow-sub' }, sub) : null];
+const head = (title, sub) => [
+  h('p', { class: 'eyebrow flow-step' }, `${editing ? 'Edit card' : 'New card'} · Step ${step + 1} of ${STEPS.length}`),
+  h('h1', { class: 'flow-h' }, title),
+  sub ? h('p', { class: 'flow-sub' }, sub) : null,
+];
+// The bottom of each step: Back (except on the first) and the big Next button.
+const foot = (btn) => h('div', { class: 'flow-foot' },
+  step > 0 ? h('button', { class: 'btn-back', type: 'button', onclick: () => go(step - 1) }, icon('arrowLeft'), 'Back') : null,
+  btn);
 
 // 1. Nickname
 function stepName() {
@@ -90,7 +99,7 @@ function stepName() {
   clear.addEventListener('click', () => { input.value = ''; update(); input.focus(); });
   update();
   return [...head('What should we call you?', 'It goes on top of your card. Everyone sees it, so a nickname is perfect.'),
-    h('div', { class: 'big-field' }, clear, input, count), h('div', { class: 'flow-foot' }, btn)];
+    h('div', { class: 'big-field' }, clear, input, count), foot(btn)];
 }
 
 // 2. Wishlist
@@ -108,7 +117,7 @@ function stepWishlist() {
   return [...head('What’s on your wishlist?', 'Up to five things. Only the first is required.'),
     h('div', { class: 'wish-form' }, h('ol', { class: 'wish-list' }, inputs),
       h('label', { class: 'dark-label' }, 'Notes for your Secret Santa (optional)', notes)),
-    h('div', { class: 'flow-foot' }, btn)];
+    foot(btn)];
 }
 
 // A picker: big preview with arrows, a label, and a strip of thumbnails.
@@ -149,7 +158,7 @@ function stepCard() {
     thumb: (item) => renderCard({ ...state, design: { ...state.design, card: item.id } }, { nameOnly: true }),
     thumbClass: 'thumbs-cards',
   });
-  return [...head('Choose your card'), p.label, p.arrows, p.strip, h('div', { class: 'flow-foot' }, nextButton().btn)];
+  return [...head('Choose your card'), p.label, p.arrows, p.strip, foot(nextButton().btn)];
 }
 
 // 4. Nickname style: font + color
@@ -180,7 +189,7 @@ function stepStyle() {
     colors.append(b);
   }
   paint();
-  return [...head('Style your nickname'), label, h('div', { class: 'stage-row' }, stage), fonts, colors, h('div', { class: 'flow-foot' }, nextButton().btn)];
+  return [...head('Style your nickname'), label, h('div', { class: 'stage-row' }, stage), fonts, colors, foot(nextButton().btn)];
 }
 
 // 5. Envelope
@@ -190,7 +199,7 @@ function stepEnvelope() {
     thumb: (item) => renderTile({ ...state, design: { ...state.design, envelope: item.id } }, { empty: true }),
     thumbClass: 'thumbs-envelopes',
   });
-  return [...head('Pick an envelope'), p.label, p.arrows, p.strip, h('div', { class: 'flow-foot' }, nextButton().btn)];
+  return [...head('Pick an envelope'), p.label, p.arrows, p.strip, foot(nextButton().btn)];
 }
 
 // 6. Seal
@@ -200,7 +209,7 @@ function stepSeal() {
     thumb: (item) => sealImg(item.id, state.nickname, 'thumb-seal'),
     thumbClass: 'thumbs-seals',
   });
-  return [...head('Seal it with wax'), p.label, p.arrows, p.strip, h('div', { class: 'flow-foot' }, nextButton().btn)];
+  return [...head('Seal it with wax'), p.label, p.arrows, p.strip, foot(nextButton().btn)];
 }
 
 // ---------- not signed in yet: save with Google ----------

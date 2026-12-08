@@ -1,0 +1,233 @@
+import { $, h, api, toast, setBusy, getMe, startSnow, icon, googleLogo, signInUrl } from './ui.js';
+import { renderCard, renderTile, sealImg } from './cardview.js';
+import { CARDS, ENVELOPES, SEALS, FONTS, COLORS, DEFAULT_DESIGN, cleanDesign } from './designs.js';
+
+startSnow();
+
+const DRAFT = 'card-draft';
+const me = await getMe();
+if (me?.role === 'admin') location.replace('/admin');
+const member = me?.role === 'member' ? me : null;
+
+function loadDraft() {
+  try {
+    const d = JSON.parse(localStorage.getItem(DRAFT));
+    if (d && typeof d === 'object') return { ...d, design: cleanDesign(d.design) || { ...DEFAULT_DESIGN } };
+  } catch { /* ignore */ }
+  return null;
+}
+const blank = () => ({ nickname: member?.nickname || '', items: [], notes: '', design: { ...DEFAULT_DESIGN } });
+
+let state;
+let editing = false;
+const draft = loadDraft();
+
+async function save(card, btn) {
+  if (btn) setBusy(btn, true, 'Saving…');
+  try {
+    await api('/card', { method: 'PUT', body: { nickname: card.nickname, items: card.items.filter(Boolean), notes: card.notes, design: card.design } });
+    localStorage.removeItem(DRAFT);
+    location.replace('/?saved=1');
+  } catch (e) {
+    if (btn) setBusy(btn, false);
+    toast(e.message, 'error');
+    if (!state) { state = card; history.replaceState(null, '', '/decorate'); start(); }
+  }
+}
+
+function persist() {
+  if (!editing) localStorage.setItem(DRAFT, JSON.stringify(state));
+}
+
+// ---------- the steps ----------
+const STEPS = [stepName, stepWishlist, stepCard, stepStyle, stepEnvelope, stepSeal];
+let step = 0;
+
+function start() {
+  $('#flow-title').textContent = editing ? 'Edit card' : 'New card';
+  $('#back').append(icon('arrowLeft'));
+  $('#close').append(icon('close'));
+  $('#back').addEventListener('click', () => (step > 0 ? go(step - 1) : location.assign('/')));
+  go(0);
+}
+
+function go(n) {
+  step = n;
+  $('#progress-bars').replaceChildren(...STEPS.map((_, i) => h('span', { class: i <= step ? 'on' : '' })));
+  $('#progress-count').textContent = `${step + 1} / ${STEPS.length}`;
+  document.body.dataset.step = String(step);
+  $('#flow').replaceChildren(...STEPS[step]().filter(Boolean));
+  scrollTo({ top: 0 });
+  $('#flow').querySelector('[autofocus]')?.focus();
+}
+
+function nextButton(valid = () => true) {
+  const last = step === STEPS.length - 1;
+  const btn = h('button', { class: 'btn btn-primary btn-wide', type: 'button' },
+    last ? 'Save my card' : 'Next', icon('arrowRight'));
+  const check = () => { btn.disabled = !valid(); };
+  btn.addEventListener('click', () => {
+    if (!valid()) return;
+    if (!last) return go(step + 1);
+    if (member) save(state, btn);
+    else openSaveDialog();
+  });
+  check();
+  return { btn, check };
+}
+
+const head = (title, sub) => [h('h1', { class: 'flow-h' }, title), sub ? h('p', { class: 'flow-sub' }, sub) : null];
+
+// 1. Nickname
+function stepName() {
+  const input = h('input', { class: 'big-input', maxlength: '30', value: state.nickname, autofocus: true, 'aria-label': 'Nickname', placeholder: 'Your nickname' });
+  const count = h('span', { class: 'big-count' });
+  const clear = h('button', { class: 'big-clear', type: 'button', 'aria-label': 'Clear' }, icon('close'));
+  const { btn, check } = nextButton(() => state.nickname.trim().length > 0);
+  const update = () => { state.nickname = input.value; count.textContent = `${input.value.length} / 30`; persist(); check(); };
+  input.addEventListener('input', update);
+  input.addEventListener('keydown', (e) => { if (e.key === 'Enter' && !btn.disabled) btn.click(); });
+  clear.addEventListener('click', () => { input.value = ''; update(); input.focus(); });
+  update();
+  return [...head('What should we call you?', 'It goes on top of your card. Everyone sees it, so a nickname is perfect.'),
+    h('div', { class: 'big-field' }, clear, input, count), h('div', { class: 'flow-foot' }, btn)];
+}
+
+// 2. Wishlist
+function stepWishlist() {
+  const examples = ['e.g. A good book (any mystery novel)', 'e.g. Tumbler, black or white', 'e.g. Chocolate or chips', 'Optional', 'Optional'];
+  const { btn, check } = nextButton(() => state.items.some((s) => s && s.trim()));
+  const inputs = examples.map((ph, i) => {
+    const input = h('input', { class: 'dark-input', maxlength: '150', placeholder: ph, value: state.items[i] || '', autofocus: i === 0, 'aria-label': `Wish ${i + 1}` });
+    input.addEventListener('input', () => { state.items[i] = input.value; persist(); check(); });
+    return h('li', {}, h('span', { class: 'wish-no' }, String(i + 1)), input);
+  });
+  const notes = h('textarea', { class: 'dark-input', maxlength: '400', rows: '3', placeholder: 'Sizes, favorite colors, allergies, things you don’t want…', 'aria-label': 'Notes for your Secret Santa' });
+  notes.value = state.notes || '';
+  notes.addEventListener('input', () => { state.notes = notes.value; persist(); });
+  return [...head('What’s on your wishlist?', 'Up to five things. Only the first is required.'),
+    h('div', { class: 'wish-form' }, h('ol', { class: 'wish-list' }, inputs),
+      h('label', { class: 'dark-label' }, 'Notes for your Secret Santa (optional)', notes)),
+    h('div', { class: 'flow-foot' }, btn)];
+}
+
+// A picker: big preview with arrows, a label, and a strip of thumbnails.
+function picker({ key, list, preview, thumb, thumbClass = '' }) {
+  const stage = h('div', { class: 'stage' });
+  const label = h('p', { class: 'flow-sub picker-label' });
+  const strip = h('div', { class: `thumbs ${thumbClass}`, role: 'radiogroup' });
+  const index = () => Math.max(0, list.findIndex((x) => x.id === state.design[key]));
+  const set = (i) => {
+    state.design[key] = list[(i + list.length) % list.length].id;
+    persist();
+    paint();
+  };
+  const paint = () => {
+    const i = index();
+    label.textContent = `${list[i].name} · ${i + 1} / ${list.length}`;
+    stage.replaceChildren(preview());
+    [...strip.children].forEach((b, j) => { b.classList.toggle('on', j === i); b.setAttribute('aria-checked', String(j === i)); });
+  };
+  list.forEach((item, j) => {
+    strip.append(h('button', { class: 'thumb', type: 'button', role: 'radio', title: item.name, 'aria-label': item.name, onclick: () => set(j) }, thumb(item)));
+  });
+  paint();
+  const arrows = h('div', { class: 'stage-row' },
+    h('button', { class: 'arrow', type: 'button', 'aria-label': 'Previous', onclick: () => set(index() - 1) }, icon('chevronLeft')),
+    stage,
+    h('button', { class: 'arrow', type: 'button', 'aria-label': 'Next design', onclick: () => set(index() + 1) }, icon('chevronRight')));
+  return { label, arrows, strip, paint };
+}
+
+const cardPreview = () => h('div', { class: 'preview-card' }, renderCard(state, { maxItems: 5 }));
+const tilePreview = () => h('div', { class: 'preview-tile' }, renderTile(state));
+
+// 3. Card
+function stepCard() {
+  const p = picker({
+    key: 'card', list: CARDS, preview: cardPreview,
+    thumb: (item) => renderCard({ ...state, design: { ...state.design, card: item.id } }, { nameOnly: true }),
+    thumbClass: 'thumbs-cards',
+  });
+  return [...head('Choose your card'), p.label, p.arrows, p.strip, h('div', { class: 'flow-foot' }, nextButton().btn)];
+}
+
+// 4. Nickname style: font + color
+function stepStyle() {
+  const stage = h('div', { class: 'stage' });
+  const label = h('p', { class: 'flow-sub picker-label' });
+  const fonts = h('div', { class: 'thumbs thumbs-fonts', role: 'radiogroup', 'aria-label': 'Font' });
+  const colors = h('div', { class: 'swatches', role: 'radiogroup', 'aria-label': 'Color' });
+  const paint = () => {
+    const f = FONTS.find((x) => x.id === state.design.font);
+    const c = COLORS.find((x) => x.id === state.design.color);
+    label.textContent = `${f.name} · ${c.name}`;
+    stage.replaceChildren(cardPreview());
+    [...fonts.children].forEach((b) => { const on = b.dataset.id === f.id; b.classList.toggle('on', on); b.setAttribute('aria-checked', String(on)); });
+    [...colors.children].forEach((b) => { const on = b.dataset.id === c.id; b.classList.toggle('on', on); b.setAttribute('aria-checked', String(on)); });
+  };
+  for (const f of FONTS) {
+    const b = h('button', { class: 'thumb thumb-font', type: 'button', role: 'radio', title: f.name, onclick: () => { state.design.font = f.id; persist(); paint(); } },
+      h('span', { class: 'font-sample' }, state.nickname.trim().slice(0, 10) || 'Aa'), h('small', {}, f.name));
+    b.dataset.id = f.id;
+    b.firstChild.style.fontFamily = f.family;
+    fonts.append(b);
+  }
+  for (const c of COLORS) {
+    const b = h('button', { class: 'swatch', type: 'button', role: 'radio', title: c.name, 'aria-label': c.name, onclick: () => { state.design.color = c.id; persist(); paint(); } });
+    b.dataset.id = c.id;
+    b.style.setProperty('--swatch', c.hex);
+    colors.append(b);
+  }
+  paint();
+  return [...head('Style your nickname'), label, h('div', { class: 'stage-row' }, stage), fonts, colors, h('div', { class: 'flow-foot' }, nextButton().btn)];
+}
+
+// 5. Envelope
+function stepEnvelope() {
+  const p = picker({
+    key: 'envelope', list: ENVELOPES, preview: tilePreview,
+    thumb: (item) => renderTile({ ...state, design: { ...state.design, envelope: item.id } }, { empty: true }),
+    thumbClass: 'thumbs-envelopes',
+  });
+  return [...head('Pick an envelope'), p.label, p.arrows, p.strip, h('div', { class: 'flow-foot' }, nextButton().btn)];
+}
+
+// 6. Seal
+function stepSeal() {
+  const p = picker({
+    key: 'seal', list: SEALS, preview: tilePreview,
+    thumb: (item) => sealImg(item.id, state.nickname, 'thumb-seal'),
+    thumbClass: 'thumbs-seals',
+  });
+  return [...head('Seal it with wax'), p.label, p.arrows, p.strip, h('div', { class: 'flow-foot' }, nextButton().btn)];
+}
+
+// ---------- not signed in yet: save with Google ----------
+function openSaveDialog() {
+  persist();
+  const dlg = $('#save-dlg');
+  dlg.replaceChildren(
+    h('button', { class: 'dlg-close', type: 'button', 'aria-label': 'Close', onclick: () => dlg.close() }, icon('close')),
+    h('h2', {}, 'Save your card'),
+    h('p', { class: 'dlg-note' }, icon('shield'), 'Only SSC officers on the list can save a card'),
+    h('a', { class: 'btn btn-google', href: signInUrl('/decorate#save') }, googleLogo(), 'Continue with Google'),
+    h('p', { class: 'dlg-small' }, 'Use your ', h('b', {}, '@my.cspc.edu.ph'), ' account. Your card waits in this browser until you sign in.'),
+  );
+  dlg.showModal();
+}
+$('#save-dlg').addEventListener('click', (e) => { if (e.target === e.currentTarget) e.currentTarget.close(); });
+
+// ---------- start (after everything above is defined) ----------
+// Came back from Google sign-in with a card waiting in this browser: save it now.
+if (member && location.hash === '#save' && draft) {
+  await save(draft);
+} else {
+  if (member) {
+    const card = await api('/card');
+    if (card.done) { editing = true; state = { nickname: card.nickname, items: card.items, notes: card.notes, design: card.design }; }
+  }
+  state ??= draft || blank();
+  history.replaceState(null, '', '/decorate');
+  start();
+}

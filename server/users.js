@@ -13,9 +13,20 @@ export function text(v, { max, min = 0, name = 'value' }) {
   return s;
 }
 
-export function studentId(v) {
+export function adminId(v) {
   const s = String(v ?? '').trim().toUpperCase();
-  if (!/^[A-Z0-9-]{3,24}$/.test(s)) fail(400, 'Invalid student ID');
+  if (!/^[A-Z0-9-]{3,24}$/.test(s)) fail(400, 'Invalid admin ID');
+  return s;
+}
+
+// Officers sign in with Google, so only these email domains can be added.
+export const EMAIL_DOMAINS = String(process.env.ALLOWED_EMAIL_DOMAINS || 'my.cspc.edu.ph,cspc.edu.ph')
+  .split(',').map((d) => d.trim().toLowerCase()).filter(Boolean);
+
+export function email(v) {
+  const s = String(v ?? '').trim().toLowerCase();
+  if (!/^[a-z0-9._%+-]+@[a-z0-9.-]+\.[a-z]{2,}$/.test(s) || s.length > 120) fail(400, `Invalid email: ${s || '(blank)'}`);
+  if (!EMAIL_DOMAINS.includes(s.split('@')[1])) fail(400, `${s} is not a ${EMAIL_DOMAINS.map((d) => '@' + d).join(' or ')} address`);
   return s;
 }
 
@@ -41,15 +52,17 @@ export function parseCsv(textIn) {
   return rows;
 }
 
-export function addUser({ studentId: sid, name, nickname, role }) {
-  const id = studentId(sid);
+// Members: { email, name, nickname }. Admins: { adminId, name, role: 'admin' }.
+export function addUser({ email: mail, adminId: aid, name, nickname, role }) {
   const n = text(name, { max: 80, min: 1, name: 'Name' });
   const nick = text(nickname || n.split(/\s+/)[0], { max: 30, min: 1, name: 'Nickname' });
-  const r = role === 'admin' ? 'admin' : 'member';
+  const isAdmin = role === 'admin';
+  const key = isAdmin ? adminId(aid) : email(mail);
   try {
-    db.prepare('INSERT INTO users (student_id, name, nickname, role) VALUES (?, ?, ?, ?)').run(id, n, nick, r);
+    db.prepare(`INSERT INTO users (${isAdmin ? 'admin_id' : 'email'}, name, nickname, role) VALUES (?, ?, ?, ?)`)
+      .run(key, n, nick, isAdmin ? 'admin' : 'member');
   } catch (e) {
-    if (String(e.message).includes('UNIQUE')) fail(409, `Student ID ${id} already exists`);
+    if (String(e.message).includes('UNIQUE')) fail(409, `${key} is already on the list`);
     throw e;
   }
 }
@@ -62,14 +75,15 @@ export function resetUser(id) {
   });
 }
 
-// Rows: studentId, name, nickname, role  (a header row is skipped)
+// Rows: email (or admin ID), name, nickname, role   (a header row is skipped)
 export function importCsv(csvText) {
   let added = 0;
   const errors = [];
   for (const [i, r] of parseCsv(csvText).entries()) {
-    if (i === 0 && /student/i.test(r[0] || '')) continue;
+    if (i === 0 && /email|student|^id$/i.test(r[0] || '')) continue;
     try {
-      addUser({ studentId: r[0], name: r[1], nickname: r[2], role: (r[3] || '').toLowerCase() });
+      const role = (r[3] || '').toLowerCase() === 'admin' ? 'admin' : 'member';
+      addUser({ email: r[0], adminId: r[0], name: r[1], nickname: r[2], role });
       added++;
     } catch (e) {
       errors.push(`Line ${i + 1}: ${e.message}`);

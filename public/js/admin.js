@@ -1,4 +1,4 @@
-import { $, h, api, toast, setBusy, showError, getMe, logout, startSnow } from './ui.js';
+import { $, h, api, toast, setBusy, showError, getMe, logout, startSnow, icon, brand } from './ui.js';
 import { deriveAuthKey, randomSalt } from './crypto-core.js';
 
 startSnow();
@@ -18,14 +18,14 @@ $('#login-form').addEventListener('submit', async (ev) => {
   const err = $('#l-err');
   showError(err, null);
   const btn = ev.submitter || ev.target.querySelector('[type=submit]');
-  const studentId = $('#l-sid').value.trim().toUpperCase();
+  const adminId = $('#l-id').value.trim().toUpperCase();
   const password = $('#l-pw').value;
   setBusy(btn, true, 'Checking…');
   try {
-    const pre = await api('/admin/prelogin?id=' + encodeURIComponent(studentId));
+    const pre = await api('/admin/prelogin?id=' + encodeURIComponent(adminId));
     const body = pre.setup
-      ? { studentId, authKey: await deriveAuthKey(password, pre.salt) }
-      : { studentId, password }; // first time: the shared first-time password
+      ? { adminId, authKey: await deriveAuthKey(password, pre.salt) }
+      : { adminId, password }; // first time: the shared first-time password
     me = (await api('/admin/login', { method: 'POST', body })).me;
     ev.target.reset();
     if (me.status === 'active') startPanel();
@@ -64,7 +64,10 @@ let data;
 
 function startPanel() {
   show('panel');
-  $('#admin-id').textContent = me.studentId;
+  $('#nav').replaceChildren(brand(), h('div', { class: 'nav-actions' },
+    h('a', { class: 'pill', href: '/' }, 'View the cards'),
+    h('button', { class: 'pill pill-icon', type: 'button', title: 'Sign out', 'aria-label': 'Sign out', onclick: () => logout('/admin') }, icon('logout'))));
+  $('#admin-id').textContent = me.adminId;
   load().catch((e) => toast(e.message, 'error'));
 }
 
@@ -72,6 +75,7 @@ async function load() {
   data = await api('/admin/overview');
   data.admins = data.users.filter((u) => u.role === 'admin');
   data.users = data.users.filter((u) => u.role !== 'admin');
+  $('#google-warning').hidden = data.googleReady;
   renderStats();
   renderMembers();
   renderAdmins();
@@ -79,22 +83,18 @@ async function load() {
 
 function renderStats() {
   const u = data.users;
-  const done = u.filter((x) => x.wishlistDone);
+  const done = u.filter((x) => x.cardDone);
   const stat = (n, label) => h('div', { class: 'stat' }, h('b', {}, String(n)), h('span', {}, label));
   $('#stats').replaceChildren(
-    stat(u.length, 'members'),
-    stat(u.filter((x) => x.status === 'active').length, 'have logged in'),
-    stat(done.length, 'have a wishlist'),
+    stat(u.length, 'officers'),
+    stat(u.filter((x) => x.status === 'active').length, 'have signed in'),
+    stat(done.length, 'have a card'),
   );
-  const bar = h('div', { class: 'progress-fill' });
-  bar.style.width = (u.length ? Math.round((done.length / u.length) * 100) : 0) + '%';
-  const missing = u.filter((x) => !x.wishlistDone);
-  $('#progress-panel').replaceChildren(
-    h('div', { class: 'progress' }, bar),
-    missing.length
-      ? h('p', { class: 'small muted' }, `No wishlist yet (${missing.length}): `, missing.map((x) => x.nickname).join(', '))
-      : h('p', { class: 'note ok' }, 'Everyone has a wishlist! ✅'),
-  );
+  $('#bar-fill').style.width = (u.length ? Math.round((done.length / u.length) * 100) : 0) + '%';
+  const missing = u.filter((x) => !x.cardDone);
+  $('#missing').textContent = missing.length
+    ? `No card yet (${missing.length}): ${missing.map((x) => x.nickname).join(', ')}`
+    : 'Everyone has a card!';
 }
 
 const action = (label, cls, onClick) => {
@@ -110,18 +110,18 @@ function renderMembers() {
   $('#members').replaceChildren(...data.users.map((u) => h('tr', {},
     h('td', {}, u.name),
     h('td', {}, u.nickname),
-    h('td', {}, u.studentId),
-    h('td', {}, u.status === 'active' ? '✅' : '—'),
-    h('td', {}, u.wishlistDone ? '✅' : '—'),
+    h('td', { class: 'mono' }, u.email),
+    h('td', {}, u.status === 'active' ? h('span', { class: 'yes' }, 'Yes') : h('span', { class: 'no' }, 'Not yet')),
+    h('td', {}, u.cardDone ? h('span', { class: 'yes' }, 'Done') : h('span', { class: 'no' }, '—')),
     h('td', { class: 'actions' },
-      u.wishlistDone ? action('Clear wishlist', '', async () => {
-        if (!confirm(`Clear ${u.name}'s wishlist? They will need to write it again.`)) return;
-        await api('/admin/wishlist-clear', { method: 'POST', body: { id: u.id } });
-        toast(`${u.nickname}'s wishlist was cleared`);
+      u.cardDone ? action('Clear card', '', async () => {
+        if (!confirm(`Clear ${u.name}'s card? They will need to decorate it again.`)) return;
+        await api('/admin/card-clear', { method: 'POST', body: { id: u.id } });
+        toast(`${u.nickname}'s card was cleared`);
         load();
       }) : null,
       action('Remove', 'btn-danger', async () => {
-        if (!confirm(`Remove ${u.name} completely? Their wishlist is deleted too.`)) return;
+        if (!confirm(`Remove ${u.name} completely? Their card is deleted too.`)) return;
         await api('/admin/user-delete', { method: 'POST', body: { id: u.id } });
         toast(`${u.nickname} was removed`);
         load();
@@ -134,22 +134,22 @@ function renderAdmins() {
   $('#admins').replaceChildren(...data.admins.map((u) => {
     const self = u.id === me.id;
     const reset = action('Reset password', '', async () => {
-      if (!confirm(`Reset the admin account ${u.studentId}? It will use the first-time password again until a new one is set.`)) return;
+      if (!confirm(`Reset the admin account ${u.adminId}? It will use the first-time password again until a new one is set.`)) return;
       await api('/admin/user-reset', { method: 'POST', body: { id: u.id } });
-      toast(`${u.studentId} was reset`);
+      toast(`${u.adminId} was reset`);
       load();
     });
     const del = action('Remove', 'btn-danger', async () => {
-      if (!confirm(`Remove the admin account ${u.studentId}?`)) return;
+      if (!confirm(`Remove the admin account ${u.adminId}?`)) return;
       await api('/admin/user-delete', { method: 'POST', body: { id: u.id } });
-      toast(`${u.studentId} was removed`);
+      toast(`${u.adminId} was removed`);
       load();
     });
     reset.disabled = del.disabled = self;
     return h('tr', {},
-      h('td', {}, u.studentId, self ? h('span', { class: 'tag' }, 'you') : null),
+      h('td', { class: 'mono' }, u.adminId, self ? h('span', { class: 'tag' }, 'you') : null),
       h('td', {}, u.name),
-      h('td', {}, u.status === 'active' ? '✅ Set up' : '⏳ Waiting'),
+      h('td', {}, u.status === 'active' ? h('span', { class: 'yes' }, 'Set up') : h('span', { class: 'no' }, 'Waiting')),
       h('td', { class: 'actions' }, reset, del),
     );
   }));
@@ -167,7 +167,7 @@ $('#pw-form').addEventListener('submit', async (ev) => {
   const btn = ev.submitter || ev.target.querySelector('[type=submit]');
   setBusy(btn, true, 'Updating…');
   try {
-    const pre = await api('/admin/prelogin?id=' + encodeURIComponent(me.studentId));
+    const pre = await api('/admin/prelogin?id=' + encodeURIComponent(me.adminId));
     const currentAuthKey = await deriveAuthKey(cur, pre.salt);
     const newSalt = randomSalt();
     const newAuthKey = await deriveAuthKey(n1, newSalt);
@@ -186,24 +186,37 @@ $('#add-form').addEventListener('submit', async (ev) => {
   const err = $('#a-err');
   showError(err, null);
   try {
+    const role = $('#a-role').value;
+    const id = $('#a-id').value;
     await api('/admin/users', {
       method: 'POST',
-      body: { studentId: $('#a-sid').value, name: $('#a-name').value, nickname: $('#a-nick').value, role: $('#a-role').value },
+      body: { email: id, adminId: id, name: $('#a-name').value, nickname: $('#a-nick').value, role },
     });
     ev.target.reset();
-    toast('Member added', 'ok');
+    syncRole();
+    toast(role === 'admin' ? 'Admin account added' : 'Officer added', 'ok');
     load();
   } catch (e) {
     showError(err, e);
   }
 });
 
+// The first field is a CSPC email for officers, or a login ID for admins.
+function syncRole() {
+  const admin = $('#a-role').value === 'admin';
+  $('#a-id-text').textContent = admin ? 'Admin ID' : 'CSPC email';
+  $('#a-id').placeholder = admin ? 'e.g. ADMIN2' : 'name@my.cspc.edu.ph';
+  $('#a-id').type = admin ? 'text' : 'email';
+}
+$('#a-role').addEventListener('change', syncRole);
+syncRole();
+
 $('#import-form').addEventListener('submit', async (ev) => {
   ev.preventDefault();
   const out = $('#i-out');
   try {
     const r = await api('/admin/import', { method: 'POST', body: { csv: $('#csv').value } });
-    out.textContent = `Added ${r.added} member(s).` + (r.errors.length ? ' Problems: ' + r.errors.join('; ') : '');
+    out.textContent = `Added ${r.added}.` + (r.errors.length ? ' Problems: ' + r.errors.join('; ') : '');
     out.hidden = false;
     if (r.added) $('#csv').value = '';
     load();

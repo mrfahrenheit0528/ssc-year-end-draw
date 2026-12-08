@@ -4,42 +4,42 @@
   <meta charset="utf-8">
   <meta name="viewport" content="width=device-width, initial-scale=1">
   <meta name="robots" content="noindex, nofollow">
-  <title>Admin · SSC Year-End Draw</title>
+  <title>Admin · Year-End Draw 2026</title>
   <link rel="icon" href="/favicon.svg" type="image/svg+xml">
+  <link rel="stylesheet" href="/css/fonts.css">
   <link rel="stylesheet" href="/css/style.css">
   <script type="module" src="/js/admin.js"></script>
 </head>
-<body>
+<body class="page">
   <canvas id="snow" aria-hidden="true"></canvas>
 
   <!-- Admin login -->
-  <div id="view-login" class="center-page" hidden>
-    <main class="card login-card">
-      <div class="ornament" aria-hidden="true">🔐</div>
+  <div id="view-login" class="page-center" hidden>
+    <main class="sheet">
       <p class="eyebrow">Year-End Draw 2026</p>
-      <h1>Admin login</h1>
+      <h1>Admin sign-in</h1>
       <form id="login-form" autocomplete="on">
-        <label>Admin ID
-          <input id="l-sid" name="username" autocomplete="username" required placeholder="e.g. ADMIN">
+        <label class="dark-label">Admin ID
+          <input class="dark-input" id="l-id" name="username" autocomplete="username" required placeholder="e.g. ADMIN">
         </label>
-        <label>Password
-          <input id="l-pw" name="password" type="password" autocomplete="current-password" required>
+        <label class="dark-label">Password
+          <input class="dark-input" id="l-pw" name="password" type="password" autocomplete="current-password" required>
         </label>
         <p id="l-err" class="error" role="alert" hidden></p>
-        <button class="btn btn-primary btn-block" type="submit">Log in</button>
+        <button class="btn btn-primary btn-block" type="submit">Sign in</button>
       </form>
-      <p class="small muted">First time? Use the first-time admin password from the server’s .env file. You will make your own next.</p>
+      <p class="dlg-small">First time? Use the first-time admin password (DEFAULT_PASSWORD in the server’s .env file). You’ll choose your own next.</p>
     </main>
   </div>
 
   <!-- First-time admin password -->
-  <div id="view-setup" class="center-page" hidden>
-    <main class="card login-card">
-      <h1>Set your admin password</h1>
-      <p class="lead">Choose a strong password (at least 10 characters) you don’t use anywhere else.</p>
+  <div id="view-setup" class="page-center" hidden>
+    <main class="sheet">
+      <h1>Choose your admin password</h1>
+      <p class="muted">At least 10 characters, and not one you use anywhere else.</p>
       <form id="setup-form">
-        <label>New password <input id="s-pw1" type="password" minlength="10" autocomplete="new-password" required></label>
-        <label>Type it again <input id="s-pw2" type="password" minlength="10" autocomplete="new-password" required></label>
+        <label class="dark-label">New password <input class="dark-input" id="s-pw1" type="password" minlength="10" autocomplete="new-password" required></label>
+        <label class="dark-label">Type it again <input class="dark-input" id="s-pw2" type="password" minlength="10" autocomplete="new-password" required></label>
         <p id="s-err" class="error" role="alert" hidden></p>
         <button class="btn btn-primary btn-block" type="submit">Save password</button>
       </form>
@@ -48,78 +48,73 @@
 
   <!-- Admin panel -->
   <div id="view-panel" hidden>
-    <header class="topbar">
-      <div class="topbar-inner">
-        <div>
-          <p class="eyebrow">Admin panel · <span id="admin-id"></span></p>
-          <h1>Year-End Draw admin</h1>
-        </div>
-        <div class="topbar-actions">
-          <a class="btn btn-ghost" href="/">View wishlists</a>
-          <button id="logout" class="btn btn-ghost" type="button">Log out</button>
-        </div>
+    <header class="nav" id="nav"></header>
+    <main class="admin">
+      <div class="admin-title">
+        <p class="eyebrow">Admin panel · <span id="admin-id"></span></p>
+        <h1>Officers’ cards</h1>
       </div>
-    </header>
 
-    <main class="container admin">
-      <section class="card">
-        <h2>Wishlist progress</h2>
+      <p id="google-warning" class="notice-bar" hidden>Google sign-in isn’t set up yet, so officers can’t sign in. Add GOOGLE_CLIENT_ID and GOOGLE_CLIENT_SECRET to the server’s .env file (see DEPLOY.md).</p>
+
+      <section class="panel">
         <div class="stats" id="stats"></div>
-        <div id="progress-panel"></div>
+        <div class="bar"><span id="bar-fill"></span></div>
+        <p id="missing" class="muted small"></p>
       </section>
 
-      <section class="card">
-        <h2>Members (<span id="member-count">0</span>)</h2>
+      <section class="panel">
+        <h2>Officers (<span id="member-count">0</span>)</h2>
         <div class="table-wrap">
-          <table class="members">
-            <thead><tr><th>Name</th><th>Nickname</th><th>Student number</th><th>Logged in</th><th>Wishlist</th><th></th></tr></thead>
+          <table class="table">
+            <thead><tr><th>Name</th><th>Nickname</th><th>CSPC email</th><th>Signed in</th><th>Card</th><th></th></tr></thead>
             <tbody id="members"></tbody>
           </table>
         </div>
       </section>
 
-      <section class="card">
-        <h2>Add members</h2>
+      <section class="panel">
+        <h2>Add officers</h2>
         <form id="add-form" class="grid-2">
-          <label>Student number (or a login ID like ADMIN2 for admins) <input id="a-sid" required></label>
-          <label>Full name <input id="a-name" maxlength="80" required></label>
-          <label>Nickname <input id="a-nick" maxlength="30" placeholder="Defaults to first name"></label>
-          <label>Account type
-            <select id="a-role"><option value="member">Officer / adviser (has a wishlist)</option><option value="admin">Admin account (manages only)</option></select>
+          <label class="dark-label">Account type
+            <select class="dark-input" id="a-role"><option value="member">Officer / adviser (has a card)</option><option value="admin">Admin account (manages only)</option></select>
           </label>
+          <label class="dark-label" id="a-id-label"><span id="a-id-text">CSPC email</span> <input class="dark-input" id="a-id" required placeholder="name@my.cspc.edu.ph"></label>
+          <label class="dark-label">Full name <input class="dark-input" id="a-name" maxlength="80" required></label>
+          <label class="dark-label">Nickname <input class="dark-input" id="a-nick" maxlength="30" placeholder="Defaults to first name"></label>
           <p id="a-err" class="error" role="alert" hidden></p>
-          <div><button class="btn btn-primary" type="submit">Add member</button></div>
+          <div><button class="btn btn-primary" type="submit">Add</button></div>
         </form>
         <details class="import">
           <summary>Add many at once (paste CSV)</summary>
-          <p class="small muted">One member per line: <code>studentId,name,nickname,role</code>. Nickname and role are optional.</p>
+          <p class="muted small">One per line: <code>email,name,nickname,role</code>. Nickname and role are optional. For admin accounts, put the admin ID instead of an email and <code>admin</code> as the role.</p>
           <form id="import-form">
-            <textarea id="csv" rows="8" placeholder="2023-00001,Juan Dela Cruz,Juan&#10;2023-00002,Maria Santos,Mia"></textarea>
+            <textarea class="dark-input" id="csv" rows="7" placeholder="juan.delacruz@my.cspc.edu.ph,Juan Dela Cruz,Juan&#10;maria.santos@my.cspc.edu.ph,Maria Santos,Mia"></textarea>
             <p id="i-out" class="small" hidden></p>
-            <button class="btn" type="submit">Import</button>
+            <button class="btn btn-ghost" type="submit">Import</button>
           </form>
         </details>
       </section>
 
-      <section class="card">
+      <section class="panel">
         <h2>Admin accounts</h2>
-        <p class="muted">Admin accounts manage the site only and don’t have a wishlist. They log in here at <code>/admin</code>, which isn’t linked from the main site.</p>
+        <p class="muted">Admins sign in at <code>/admin</code> with a password. This page isn’t linked from the main site.</p>
         <div class="table-wrap">
-          <table class="members">
-            <thead><tr><th>Login ID</th><th>Name</th><th>Status</th><th></th></tr></thead>
+          <table class="table">
+            <thead><tr><th>Admin ID</th><th>Name</th><th>Status</th><th></th></tr></thead>
             <tbody id="admins"></tbody>
           </table>
         </div>
         <h3>Change my admin password</h3>
         <form id="pw-form" class="grid-2">
-          <label>Current password <input id="pw-cur" type="password" autocomplete="current-password" required></label>
+          <label class="dark-label">Current password <input class="dark-input" id="pw-cur" type="password" autocomplete="current-password" required></label>
           <span></span>
-          <label>New password (at least 10 characters) <input id="pw-new1" type="password" autocomplete="new-password" minlength="10" required></label>
-          <label>Type it again <input id="pw-new2" type="password" autocomplete="new-password" minlength="10" required></label>
+          <label class="dark-label">New password (at least 10 characters) <input class="dark-input" id="pw-new1" type="password" autocomplete="new-password" minlength="10" required></label>
+          <label class="dark-label">Type it again <input class="dark-input" id="pw-new2" type="password" autocomplete="new-password" minlength="10" required></label>
           <p id="pw-err" class="error" role="alert" hidden></p>
           <div><button class="btn btn-primary" type="submit">Change password</button></div>
         </form>
-        <p class="small muted">Forgot the admin password? Someone with access to the server can run <code>npm run reset-account -- ADMIN</code>.</p>
+        <p class="muted small">Forgot the admin password? On the server, run <code>npm run reset-account -- ADMIN</code>.</p>
       </section>
     </main>
   </div>

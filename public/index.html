@@ -4,34 +4,37 @@
   <meta charset="utf-8">
   <meta name="viewport" content="width=device-width, initial-scale=1">
   <meta name="robots" content="noindex, nofollow">
-  <title>SSC Year-End Draw 2026 · Wishlists</title>
+  <title>Year-End Draw 2026 · SSC</title>
   <link rel="icon" href="/favicon.svg" type="image/svg+xml">
+  <link rel="stylesheet" href="/css/fonts.css">
   <link rel="stylesheet" href="/css/style.css">
   <script type="module" src="/js/home.js"></script>
 </head>
-<body>
+<body class="page">
   <canvas id="snow" aria-hidden="true"></canvas>
+  <header class="nav" id="nav"></header>
 
-  <header class="topbar">
-    <div class="topbar-inner">
-      <div>
-        <p class="eyebrow">Supreme Student Council</p>
-        <h1>Year-End Draw 2026 🎄</h1>
-      </div>
-      <div class="topbar-actions">
-        <a id="account-btn" class="btn btn-ghost" href="/login">Log in</a>
-      </div>
-    </div>
-    <div class="party-banner">
-      <span>🎉 Party: <strong id="party-date"></strong></span>
-      <span class="countdown" id="party-countdown"></span>
-    </div>
-  </header>
+  <main>
+    <section class="hero">
+      <p class="eyebrow">Supreme Student Council · CSPC</p>
+      <h1>Year-End Draw 2026</h1>
+      <p class="hero-sub">Every officer’s wishlist, sealed in an envelope they designed. Drew someone at the party? Find their card below.</p>
+      <div class="countdown" id="countdown" aria-label="Time until the party"></div>
+      <p class="party-date" id="party-date"></p>
+      <div class="fan" id="fan" aria-hidden="true"></div>
+    </section>
 
-  <main class="container" id="main">
-    <p id="loading" class="card center muted">Loading wishlists…</p>
+    <section class="snowfield">
+      <div class="hero-cta" id="cta"></div>
+      <div class="wall" id="wall">
+        <p class="wall-loading">Loading cards…</p>
+      </div>
+    </section>
   </main>
 
-  <footer class="footer">Made with ❤️ by the SSC</footer>
+  <footer class="footer">Made with care by the SSC · Cards show nicknames only</footer>
+
+  <dialog id="viewer" class="viewer" aria-label="Wishlist card"></dialog>
+  <dialog id="notice" class="sheet-dialog"></dialog>
 </body>
 </html>

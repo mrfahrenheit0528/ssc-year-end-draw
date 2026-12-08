@@ -60,7 +60,35 @@ curl -1sLf 'https://dl.cloudsmith.io/public/caddy/stable/debian.deb.txt' | sudo 
 sudo apt-get update && sudo apt-get install -y caddy
 ```
 
-## 5. Put the app on the server
+## 5. Set up Google sign-in
+
+Officers sign in with their `@my.cspc.edu.ph` Google account. For that, Google needs to know about the site. It's free.
+
+1. Go to <https://console.cloud.google.com> and sign in with **any Google account** (a personal Gmail is fine; a school account may not be allowed to create projects).
+2. Create a project, for example `ssc-year-end`.
+3. **APIs & Services → OAuth consent screen** (also called "Google Auth Platform"):
+   - App name: `SSC Year-End Draw`. Fill in a support email and a developer contact email.
+   - Audience / user type: **External**.
+   - Scopes: you don't need to add any. The site only asks for `openid`, `email` and `profile`, which need no Google review.
+   - Under **Audience**, press **Publish app** (status "In production"). Otherwise only the test users you list can sign in.
+4. **APIs & Services → Credentials → Create credentials → OAuth client ID**:
+   - Application type: **Web application**.
+   - Authorized redirect URIs:
+     - `https://ssc-yearend.duckdns.org/auth/google/callback`
+     - `http://localhost:3000/auth/google/callback` (only if you want to try real Google sign-in on your PC)
+5. Copy the **Client ID** and **Client secret** into the server's `.env`:
+
+```ini
+GOOGLE_CLIENT_ID=1234567890-abc...apps.googleusercontent.com
+GOOGLE_CLIENT_SECRET=GOCSPX-...
+PUBLIC_URL=https://ssc-yearend.duckdns.org
+```
+
+`PUBLIC_URL` must match the redirect URI exactly, without the `/auth/google/callback` part. Keep the client secret private: don't commit `.env` or post it in a group chat.
+
+> Some schools block their students from signing in to outside apps. If an officer gets "Access blocked" or "admin_policy_enforced" from Google, ask the CSPC IT office to allow the app. Test it with your own CSPC account first.
+
+## 6. Put the app on the server
 
 ```bash
 sudo useradd --system --create-home --home-dir /opt/yearend yearend
@@ -70,7 +98,7 @@ sudo cp -r /tmp/ssc-year-end/. /opt/yearend/
 sudo chown -R yearend:yearend /opt/yearend
 cd /opt/yearend
 sudo -u yearend cp .env.example .env
-sudo -u yearend nano .env     # set DEFAULT_PASSWORD (first-time admin password), PARTY_AT, and COOKIE_SECURE=1
+sudo -u yearend nano .env     # Google keys (step 5), PUBLIC_URL, DEFAULT_PASSWORD, PARTY_AT, and COOKIE_SECURE=1
 sudo -u yearend npm run import -- members.csv
 ```
 
@@ -102,7 +130,7 @@ sudo systemctl daemon-reload
 sudo systemctl enable --now yearend
 ```
 
-## 6. Caddy: two sites on one server
+## 7. Caddy: two sites on one server
 
 Edit `/etc/caddy/Caddyfile`:
 
@@ -124,7 +152,9 @@ ssc-cspc.duckdns.org {
 sudo systemctl reload caddy
 ```
 
-Open `https://ssc-yearend.duckdns.org/admin` and log in as `ADMIN` with the `DEFAULT_PASSWORD` from `.env`, then choose the admin password. Members just open `https://ssc-yearend.duckdns.org` and log in with their student number.
+Open `https://ssc-yearend.duckdns.org/admin` and log in as `ADMIN` with the `DEFAULT_PASSWORD` from `.env`, then choose the admin password. The admin panel warns you if Google sign-in isn't set up.
+
+Officers just open `https://ssc-yearend.duckdns.org`, decorate their card, and press **Continue with Google** to save it.
 
 ## Updating the app
 
@@ -135,7 +165,7 @@ sudo systemctl restart yearend
 
 ## After the event
 
-The server has members' names, student IDs and wishlists. Under the Data Privacy Act, delete what you no longer need after the party (for example, a week after):
+The server has officers' names, CSPC emails and wishlists. Under the Data Privacy Act, delete what you no longer need after the party (for example, a week after):
 
 ```bash
 sudo systemctl stop yearend

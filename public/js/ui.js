@@ -46,13 +46,15 @@ export function toast(message, kind = 'info') {
   setTimeout(() => t.remove(), 4300);
 }
 
+// Busy state that keeps the button's icons: the original children come back afterwards.
+const saved = new WeakMap();
 export function setBusy(button, busy, busyLabel = 'Please wait…') {
   if (busy) {
-    button.dataset.label = button.textContent;
-    button.textContent = busyLabel;
+    if (!saved.has(button)) saved.set(button, [...button.childNodes]);
+    button.replaceChildren(h('span', { class: 'spinner', 'aria-hidden': 'true' }), busyLabel);
     button.disabled = true;
   } else {
-    button.textContent = button.dataset.label || button.textContent;
+    if (saved.has(button)) { button.replaceChildren(...saved.get(button)); saved.delete(button); }
     button.disabled = false;
   }
 }
@@ -68,34 +70,75 @@ export function fmtDate(iso) {
     timeZone: TZ, weekday: 'short', month: 'long', day: 'numeric', hour: 'numeric', minute: '2-digit',
   });
 }
-// Live countdown text, e.g. "10d 4h 12m 3s". Calls onDone once when it reaches zero.
-export function countdown(el, targetIso, serverOffset = 0, onDone) {
+
+// Live countdown into four boxes (days / hours / minutes / seconds).
+export function countdown(el, targetIso) {
   const target = Date.parse(targetIso);
-  let done = false;
+  const units = [['days', 86400], ['hrs', 3600], ['min', 60], ['sec', 1]];
+  const nums = units.map(() => h('b'));
+  el.replaceChildren(...units.map(([label], i) => h('span', { class: 'cd-unit' }, nums[i], h('small', {}, label))));
   const tick = () => {
-    const left = target - (Date.now() + serverOffset);
-    if (left <= 0) {
-      el.textContent = 'It’s party time! 🎉';
-      if (!done) { done = true; onDone?.(); }
-      return;
-    }
-    const s = Math.floor(left / 1000);
-    const d = Math.floor(s / 86400), hr = Math.floor((s % 86400) / 3600);
-    const m = Math.floor((s % 3600) / 60), sec = s % 60;
-    el.textContent = `${d ? d + 'd ' : ''}${hr}h ${m}m ${sec}s`;
+    let s = Math.max(0, Math.floor((target - Date.now()) / 1000));
+    if (s === 0) { el.replaceChildren(h('span', { class: 'cd-done' }, 'It’s party time!')); clearInterval(timer); return; }
+    units.forEach(([, size], i) => { nums[i].textContent = String(Math.floor(s / size)).padStart(2, '0'); s %= size; });
   };
+  const timer = setInterval(tick, 1000);
   tick();
-  return setInterval(tick, 1000);
 }
 
-// Who is logged in on this browser, or null.
+// Who is signed in on this browser, or null.
 export async function getMe() {
   try { return (await api('/me')).me; } catch { return null; }
 }
 
+export const signInUrl = (next) => '/auth/google' + (next ? '?next=' + encodeURIComponent(next) : '');
+
 export async function logout(to = '/') {
   try { await api('/logout', { method: 'POST', body: {} }); } catch { /* ignore */ }
   location.replace(to);
+}
+
+// ---------- icons (our own static SVG markup only, never user text) ----------
+const ICON_PATHS = {
+  arrowRight: '<path d="M5 12h14M13 6l6 6-6 6"/>',
+  arrowLeft: '<path d="M19 12H5M11 6l-6 6 6 6"/>',
+  chevronLeft: '<path d="M15 18l-6-6 6-6"/>',
+  chevronRight: '<path d="M9 18l6-6-6-6"/>',
+  close: '<path d="M6 6l12 12M18 6L6 18"/>',
+  search: '<circle cx="11" cy="11" r="7"/><path d="M20 20l-3.5-3.5"/>',
+  shield: '<path d="M12 3l7 3v6c0 4.5-3 7.6-7 9-4-1.4-7-4.5-7-9V6z"/><path d="M9 12l2 2 4-4"/>',
+  edit: '<path d="M4 20h4L19 9l-4-4L4 16z"/><path d="M13.5 6.5l4 4"/>',
+  logout: '<path d="M15 4h3a2 2 0 0 1 2 2v12a2 2 0 0 1-2 2h-3"/><path d="M10 17l-5-5 5-5M5 12h11"/>',
+  pin: '<path d="M9 3.5h6l-.9 5.6 3.4 3.4v2H6.5v-2l3.4-3.4z" fill="currentColor"/><path d="M12 14.5V21"/>',
+  tree: '<path d="M12 2.5l4.5 6h-2.5l4 5.5h-3l3.5 5H5.5l3.5-5h-3l4-5.5H7.5z" fill="currentColor" stroke="none"/><path d="M12 19v3"/>',
+};
+export function icon(name, cls = 'icon') {
+  const svg = document.createElementNS('http://www.w3.org/2000/svg', 'svg');
+  svg.setAttribute('viewBox', '0 0 24 24');
+  svg.setAttribute('class', cls);
+  svg.setAttribute('aria-hidden', 'true');
+  svg.setAttribute('fill', 'none');
+  svg.setAttribute('stroke', 'currentColor');
+  svg.setAttribute('stroke-width', '2');
+  svg.setAttribute('stroke-linecap', 'round');
+  svg.setAttribute('stroke-linejoin', 'round');
+  svg.innerHTML = ICON_PATHS[name];
+  return svg;
+}
+
+// Google's "G" mark for the sign-in button.
+export function googleLogo() {
+  const svg = document.createElementNS('http://www.w3.org/2000/svg', 'svg');
+  svg.setAttribute('viewBox', '0 0 48 48');
+  svg.setAttribute('class', 'icon');
+  svg.setAttribute('aria-hidden', 'true');
+  svg.innerHTML = '<path fill="#EA4335" d="M24 9.5c3.54 0 6.71 1.22 9.21 3.6l6.85-6.85C35.9 2.38 30.47 0 24 0 14.62 0 6.51 5.38 2.56 13.22l7.98 6.19C12.43 13.72 17.74 9.5 24 9.5z"/><path fill="#4285F4" d="M46.98 24.55c0-1.57-.15-3.09-.38-4.55H24v9.02h12.94c-.58 2.96-2.26 5.48-4.78 7.18l7.73 6c4.51-4.18 7.09-10.36 7.09-17.65z"/><path fill="#FBBC05" d="M10.53 28.59c-.48-1.45-.76-2.99-.76-4.59s.27-3.14.76-4.59l-7.98-6.19C.92 16.46 0 20.12 0 24c0 3.88.92 7.54 2.56 10.78l7.97-6.19z"/><path fill="#34A853" d="M24 48c6.48 0 11.93-2.13 15.89-5.81l-7.73-6c-2.15 1.45-4.92 2.3-8.16 2.3-6.26 0-11.57-4.22-13.47-9.91l-7.98 6.19C6.51 42.62 14.62 48 24 48z"/>';
+  return svg;
+}
+
+// Site header: brand on the left, the right side is filled in by each page.
+export function brand() {
+  return h('a', { class: 'brand', href: '/' }, icon('tree', 'brand-icon'), h('span', {}, 'Year-End Draw'));
 }
 
 // ---------- falling snow ----------
@@ -108,17 +151,17 @@ export function startSnow() {
   const resize = () => {
     w = canvas.width = innerWidth * devicePixelRatio;
     hgt = canvas.height = innerHeight * devicePixelRatio;
-    const n = Math.min(140, Math.round(innerWidth / 9));
+    const n = Math.min(90, Math.round(innerWidth / 16));
     flakes = Array.from({ length: n }, () => ({
       x: Math.random() * w, y: Math.random() * hgt,
-      r: (Math.random() * 2.2 + 0.8) * devicePixelRatio,
+      r: (Math.random() * 1.6 + 0.6) * devicePixelRatio,
       s: (Math.random() * 0.6 + 0.3) * devicePixelRatio,
       d: Math.random() * Math.PI * 2,
     }));
   };
   const draw = () => {
     ctx.clearRect(0, 0, w, hgt);
-    ctx.fillStyle = 'rgba(255,255,255,0.85)';
+    ctx.fillStyle = 'rgba(255,255,255,0.55)';
     for (const f of flakes) {
       ctx.beginPath();
       ctx.arc(f.x, f.y, f.r, 0, Math.PI * 2);

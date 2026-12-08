@@ -2,10 +2,10 @@
 // Use this if the admin forgets the admin password.
 //   npm run reset-account -- ADMIN
 import { db } from '../server/db.js';
-import { resetUser, studentId } from '../server/users.js';
+import { resetUser, adminId } from '../server/users.js';
 
-const sid = studentId(process.argv[2]);
-const u = db.prepare("SELECT id, name, role FROM users WHERE student_id = ? AND role = 'admin'").get(sid);
+const sid = adminId(process.argv[2]);
+const u = db.prepare("SELECT id, name, role FROM users WHERE admin_id = ? AND role = 'admin'").get(sid);
 if (!u) {
   console.error(`No admin account with ID ${sid}`);
   process.exit(1);

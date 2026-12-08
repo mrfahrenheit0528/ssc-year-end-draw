@@ -1,0 +1,14 @@
+Fonts in this folder (Latin subsets, from Google Fonts). All are free to use and redistribute.
+
+SIL Open Font License 1.1 (https://openfontlicense.org)
+  figtree.woff2            Figtree, Copyright 2022 The Figtree Project Authors
+  dancing-script.woff2     Dancing Script, Copyright 2016 The Dancing Script Project Authors
+  caveat.woff2             Caveat, Copyright 2014 The Caveat Project Authors
+  fredoka.woff2            Fredoka, Copyright 2016 The Fredoka Project Authors
+  playfair-display.woff2   Playfair Display, Copyright 2005-2018 The Playfair Display Project Authors
+
+Apache License 2.0 (https://www.apache.org/licenses/LICENSE-2.0)
+  mountains-of-christmas.woff2   Mountains of Christmas, Copyright Tart Workshop
+  special-elite.woff2            Special Elite, Copyright Astigmatic
+
+The fonts are unmodified apart from subsetting to Latin characters.

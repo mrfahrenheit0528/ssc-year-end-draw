@@ -1,5 +1,5 @@
-studentId,name,nickname,role
+email,name,nickname,role
 ADMIN,SSC Admin,Admin,admin
-2021-00001,Juan Dela Cruz,Juan,
-2022-00002,Maria Clara Santos,Maria,
-2023-00003,Jose Rizal Reyes,Pepe,
+juan.delacruz@my.cspc.edu.ph,Juan Dela Cruz,Juan,
+maria.santos@my.cspc.edu.ph,Maria Clara Santos,Maria,
+jose.reyes@my.cspc.edu.ph,Jose Rizal Reyes,Pepe,

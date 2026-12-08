@@ -1,54 +1,90 @@
 # SSC Year-End Draw 2026 🎄
 
-The Supreme Student Council's year-end gift exchange site. The draw itself happens **face to face**; this site is where everyone shares a **wishlist** so their Secret Santa knows what to get them.
+The Supreme Student Council's year-end gift exchange site. The draw itself happens **face to face**. On this site, every officer decorates a **wishlist card** so whoever draws them knows what to get.
 
-## Features
+## How it works
 
-- **Wishlists are the main page.** Anyone with the link can browse everyone's wishlists, with a search by nickname (full names are not shown), plus a party countdown.
-- **Members log in with their student number only** (top-right "Log in" button). On their account page they edit their wishlist (1–5 items plus notes) and nickname.
-- **"This is my monito/monita".** After the face-to-face draw, a member can pin who they drew. The pin is saved only on their own device (never sent to the server) and stays hidden until they tap "Show".
-- **Admin panel at `/admin`**, not linked from the main site, with its own password login. Add or import members, see who has logged in and who still has no wishlist, clear an inappropriate wishlist, and remove members.
-- Christmas theme with falling snow. Works on phones.
-- **No third-party packages.** It uses only Node.js built-ins, which leaves less code that could be compromised.
+1. **Decorate first.** Anyone can open the site and press **Decorate my card**. In six steps they choose:
+   - a nickname and a wishlist (1–5 items, plus notes);
+   - a card design;
+   - a font and color for their nickname;
+   - an envelope;
+   - a wax seal.
+2. **Then save it with Google.** To save, the officer signs in with their **CSPC Google account** (`@my.cspc.edu.ph`). Only emails on the officer list are let in. There are no passwords for officers to remember. The card waits in their browser until they sign in.
+3. **The main page is the wall of cards.** It has every officer's envelope with their nickname on the card, a search box and a party countdown. Tap a card to read it.
+4. **Pin the officer you drew.** After the draw, an officer can pin that person's card so it stays at the top for them. The pin is saved only on their own device, so the server never knows who drew whom.
+5. **The admin panel is at `/admin`.** It isn't linked from the main site and has its own password login. From there you can:
+   - add or import officers;
+   - see who has signed in and who has no card yet;
+   - clear an inappropriate card;
+   - remove officers.
+
+**No third-party packages.** The site uses only Node.js built-ins, and all artwork is original CSS/SVG. Fonts are self-hosted ([licenses](public/fonts/LICENSE.txt)).
 
 ## Run it on your computer
 
 Requires **Node.js 22.13 or newer** (24 recommended).
 
+To preview with sample officers and cards (no Google setup needed):
+
 ```bash
-cp .env.example .env          # then edit DEFAULT_PASSWORD (first-time admin password) and PARTY_AT
-cp members.example.csv members.csv   # put the real members in here
-npm run import -- members.csv
-npm start                     # open http://127.0.0.1:3000
+npm run demo              # http://localhost:3000   (npm run demo -- --reset for fresh data)
 ```
 
-`members.csv` columns: `studentId,name,nickname,role`. Leave role blank for officers and advisers.
+In the demo, "Continue with Google" opens a fake account picker. The admin login is `ADMIN` / `demo-admin-2026`.
 
-**Admin accounts are separate from officer accounts.** Add one row like `ADMIN,SSC Admin,Admin,admin`. The admin opens `/admin`, logs in as `ADMIN` with the `DEFAULT_PASSWORD` the first time, and then sets their own password. If you're an officer too, you also have your normal member row for your own wishlist. Forgot the admin password? On the server, run `npm run reset-account -- ADMIN`.
+With the real officer list:
 
-To preview with sample data: `npm run demo`.
+```bash
+cp .env.example .env                 # fill in Google keys, DEFAULT_PASSWORD, PARTY_AT
+cp members.example.csv members.csv   # put the real officers in here
+npm run import -- members.csv
+npm start                            # http://localhost:3000
+```
 
-To deploy on the Oracle Cloud server, see **[DEPLOY.md](DEPLOY.md)**.
+Run the tests with `npm test`. They use a fake Google token server and a throwaway database.
+
+### The officer list (`members.csv`)
+
+```
+email,name,nickname,role
+ADMIN,SSC Admin,Admin,admin
+juan.delacruz@my.cspc.edu.ph,Juan Dela Cruz,Juan,
+```
+
+- **Officers and advisers:** their CSPC email, full name, a starting nickname (they can change it), and a blank role. Emails must end in one of `ALLOWED_EMAIL_DOMAINS` (default `my.cspc.edu.ph, cspc.edu.ph`).
+- **Admin accounts are separate.** An admin row has an Admin ID (such as `ADMIN`) instead of an email, and role `admin`.
+  - The admin opens `/admin`, signs in with the `DEFAULT_PASSWORD` the first time, and then chooses their own password.
+  - If the admin forgot it, run `npm run reset-account -- ADMIN` on the server.
+  - An admin who is also an officer has a normal officer row too, for their own card.
+
+### Google sign-in
+
+Officers sign in with Google, so the site needs a Google OAuth client ID. It is free and takes about 10 minutes. The steps are in [DEPLOY.md, section 5](DEPLOY.md#5-set-up-google-sign-in).
 
 ## Privacy
 
 | What | Who can see it |
 |---|---|
-| Nicknames and wishlists | Anyone with the site link (don't put anything private in a wishlist) |
-| Full names and student numbers | Only the admin |
-| Who your monito/monita is | Only you, on your own device |
-| Admin password | Nobody. It is hashed in the browser; the server only stores an scrypt hash of a derived key. |
+| Nicknames, cards and wishlists | Anyone with the site link (don't put anything private in a wishlist) |
+| Full names and CSPC emails | Only the admin |
+| Who you drew (your pin) | Only you, on your own device |
+| Your Google password | Never reaches this site. Google only tells it your email and that you signed in. |
+| Admin password | Nobody. It is hashed in the browser, and the server only stores an scrypt hash of a derived key. |
 
-- **Student-number login is convenience, not security.** Anyone who knows a member's student number can log in as them and change their wishlist. That's acceptable for a wishlist; the admin can see the result and clear a wishlist if someone abuses it. Member logins are rate-limited per IP to slow down guessing.
+- Only **school-managed** Google accounts on the allowed domains, whose email is on the officer list, can save a card. A personal Gmail is refused.
 - Pages are marked `noindex` so search engines don't list them, but anyone with the link can still view them.
-- No request logs, and IP addresses are never stored (they are only kept in memory for the rate limit). Login cookies are HttpOnly and SameSite=Strict, and pages use a strict Content Security Policy.
+- No request logs, and IP addresses are never stored.
+- Login cookies are HttpOnly and SameSite, and pages use a strict Content Security Policy.
 
 ## Project layout
 
 ```
-server/server.js      HTTP server + API (no frameworks)
+server/server.js      HTTP server, Google sign-in, API (no frameworks)
 server/db.js          SQLite schema (Node's built-in node:sqlite)
-server/users.js       member validation, CSV import, account reset
-scripts/              import members, reset an account, run the demo
+server/users.js       officer validation, CSV import, account reset
 public/               the website (plain HTML/CSS/JS, no build step)
+public/js/designs.js  the card/envelope/seal/font/color catalog (shared with the server)
+scripts/              import officers, reset an admin, run the demo
+test/e2e.js           end-to-end test (npm test)
 ```

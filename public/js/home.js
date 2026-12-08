@@ -10,12 +10,12 @@ startMusic(data.music);
 const member = me?.role === 'member' ? me : null;
 
 // ---------- header ----------
-// Guests sign in from the link under the big button; signed-in officers edit from the button.
+// Guests sign in from the link under the big button; signed-in officers edit from the button,
+// and a signed-in admin gets the admin panel there instead.
+const admin = me?.role === 'admin' ? me : null;
 const actions = h('div', { class: 'nav-actions' });
-if (member) {
+if (member || admin) {
   actions.append(h('button', { class: 'icon-btn', type: 'button', title: 'Sign out', 'aria-label': 'Sign out', onclick: () => logout() }, icon('logout')));
-} else if (me?.role === 'admin') {
-  actions.append(h('a', { class: 'pill', href: '/admin' }, 'Admin panel'));
 }
 $('#nav').replaceChildren(brand(), actions);
 
@@ -33,9 +33,9 @@ const samples = [
 $('#fan').replaceChildren(...samples.map((p) => renderTile(p, { skeleton: true })));
 
 const cta = $('#cta');
-cta.append(h('a', { class: 'btn-festive', href: '/decorate' },
-  h('span', { class: 'btn-festive-label' }, member?.cardDone ? 'Edit my wishlist' : 'Write my wishlist', icon('arrowRight'))));
-if (!member) cta.append(h('a', { class: 'cta-link', href: signInUrl('/') }, 'Already wrote yours? Sign in'));
+cta.append(h('a', { class: 'btn-festive', href: admin ? '/admin' : '/decorate' },
+  h('span', { class: 'btn-festive-label' }, admin ? 'Admin Panel' : member?.cardDone ? 'Edit my wishlist' : 'Write my wishlist', icon('arrowRight'))));
+if (!member && !admin) cta.append(h('a', { class: 'cta-link', href: signInUrl('/') }, 'Already wrote yours? Sign in'));
 
 // ---------- scrolling: the heading stays put and fades; the button fades near the top ----------
 {

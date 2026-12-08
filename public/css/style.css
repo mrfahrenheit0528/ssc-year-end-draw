@@ -144,7 +144,7 @@ code { background: rgba(255, 255, 255, .1); padding: .1em .4em; border-radius: 6
 /* The landscape. It sits above the heading, so the hills slide over the text while it fades. */
 .scene::after {
   content: ''; position: absolute; left: 0; right: 0; bottom: 0; z-index: 1; pointer-events: none;
-  height: clamp(300px, 40vw, 600px);
+  height: max(clamp(300px, 40vw, 600px), 35vw); /* never shorter than the art, so wide screens never crop the peaks */
   background: url(/img/scene.svg) center bottom / cover no-repeat;
 }
 .hero { position: relative; text-align: center; padding: clamp(.5rem, 3vw, 2rem) 1rem 0; }
@@ -182,7 +182,12 @@ code { background: rgba(255, 255, 255, .1); padding: .1em .4em; border-radius: 6
 
 /* Sample cards, with the button right in front of them. */
 /* Everything here is measured in cqw = 1% of the button's width. */
-.cta-stack { position: relative; z-index: 2; container-type: inline-size; width: min(440px, calc(100vw - 2rem)); margin: 0 auto; }
+.cta-stack {
+  position: relative; z-index: 2; container-type: inline-size; width: min(440px, calc(100vw - 2rem));
+  /* The landscape grows with the window width; on wide screens push the cards (and so the
+     landscape's top) down so the mountains stay below the event details. */
+  margin: max(0px, 12vw - 150px, 21vw - 322px) auto 0;
+}
 .fan { position: relative; display: flex; justify-content: center; align-items: flex-end; height: 48cqw; }
 .fan .tile { width: 32cqw; flex: none; margin: 0 -6.5cqw; transform-origin: 50% 100%; }
 .fan .tile:nth-child(1) { transform: rotate(-11deg) translateY(10px); }

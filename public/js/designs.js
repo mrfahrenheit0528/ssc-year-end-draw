@@ -46,7 +46,28 @@ export const SEALS = [
   { id: 'tree', name: 'Tree', wax: '#2e6b3e' },
   { id: 'bell', name: 'Bell', wax: '#c3902f' },
   { id: 'holly', name: 'Holly', wax: '#a3222c' },
+  { id: 'wreath', name: 'Wreath', wax: '#1d6f5a' },
+  { id: 'candle', name: 'Candle', wax: '#b9782a' },
+  { id: 'ornament', name: 'Ornament', wax: '#6b2d6b' },
+  { id: 'gift', name: 'Gift', wax: '#b84a6a' },
+  { id: 'moon', name: 'Moon & star', wax: '#8b93a3' },
+  { id: 'candycane', name: 'Candy cane', wax: '#c22a3a' },
+  { id: 'gingerbread', name: 'Gingerbread', wax: '#9a5a2e' },
   { id: 'initial', name: 'Your initial', wax: '#22355e' },
+  // stickers (die-cut, drawn in stickers.js)
+  { id: 'st-santa', name: 'Santa', sticker: 'santa' },
+  { id: 'st-snowman', name: 'Snowman', sticker: 'snowman' },
+  { id: 'st-gingerbread', name: 'Gingerbread man', sticker: 'gingerbread' },
+  { id: 'st-reindeer', name: 'Reindeer', sticker: 'reindeer' },
+  { id: 'st-penguin', name: 'Penguin', sticker: 'penguin' },
+  { id: 'st-tree', name: 'Christmas tree', sticker: 'tree' },
+  { id: 'st-gift', name: 'Present', sticker: 'gift' },
+  { id: 'st-ornament', name: 'Bauble', sticker: 'ornament' },
+  { id: 'st-candycane', name: 'Candy cane', sticker: 'candycane' },
+  { id: 'st-cocoa', name: 'Hot cocoa', sticker: 'cocoa' },
+  { id: 'st-mitten', name: 'Mitten', sticker: 'mitten' },
+  { id: 'st-poinsettia', name: 'Poinsettia', sticker: 'poinsettia' },
+  { id: 'st-hohoho', name: 'Ho ho ho', sticker: 'hohoho' },
 ];
 
 export const FONTS = [

@@ -202,15 +202,31 @@ function stepEnvelope() {
   return [...head('Pick an envelope'), p.label, p.arrows, p.strip, foot(nextButton().btn)];
 }
 
-// 6. Seal
+// 6. Seal: a wax seal or a sticker, chosen from two tabs
 function stepSeal() {
+  const isSticker = (id) => !!SEALS.find((x) => x.id === id)?.sticker;
+  const kind = isSticker(state.design.seal) ? 'sticker' : 'wax';
+  const list = SEALS.filter((x) => !!x.sticker === (kind === 'sticker'));
+  const lastPick = { wax: sealMemory.wax, sticker: sealMemory.sticker };
+  const tab = (k, text) => h('button', {
+    class: 'seg-btn' + (k === kind ? ' on' : ''), type: 'button', role: 'tab', 'aria-selected': String(k === kind),
+    onclick: () => {
+      if (k === kind) return;
+      sealMemory[kind] = state.design.seal;
+      state.design.seal = lastPick[k] || SEALS.find((x) => !!x.sticker === (k === 'sticker')).id;
+      persist();
+      go(step);
+    },
+  }, text);
+  const tabs = h('div', { class: 'seg', role: 'tablist', 'aria-label': 'Seal or sticker' }, tab('wax', 'Wax seal'), tab('sticker', 'Sticker'));
   const p = picker({
-    key: 'seal', list: SEALS, preview: tilePreview,
+    key: 'seal', list, preview: tilePreview,
     thumb: (item) => sealImg(item.id, state.nickname, 'thumb-seal'),
-    thumbClass: 'thumbs-seals',
+    thumbClass: 'thumbs-seals' + (kind === 'sticker' ? ' thumbs-stickers' : ''),
   });
-  return [...head('Seal it with wax'), p.label, p.arrows, p.strip, foot(nextButton().btn)];
+  return [...head(kind === 'sticker' ? 'Seal it with a sticker' : 'Seal it with wax'), p.label, p.arrows, tabs, p.strip, foot(nextButton().btn)];
 }
+const sealMemory = { wax: null, sticker: null }; // the last pick in each tab, to restore it when switching back
 
 // ---------- not signed in yet: save with Google ----------
 function openSaveDialog() {

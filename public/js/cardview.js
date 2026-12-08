@@ -2,6 +2,7 @@
 // (no image files). User text is only ever inserted with textContent.
 import { h } from './ui.js';
 import { SEALS, find } from './designs.js';
+import { stickerSvg } from './stickers.js';
 
 // ---------- wax seals (SVG images) ----------
 function mix(hex, toward, amount) {
@@ -35,6 +36,12 @@ function starPoints(cx, cy, R, r) {
 const SNOWFLAKE = [0, 60, 120].map((deg) =>
   `<g transform="rotate(${deg} 50 50)"><path d="M50 33V67M50 39l-5-5M50 39l5-5M50 61l-5 5M50 61l5 5"/></g>`).join('');
 
+// a ring of leaves with a bow at the bottom
+const WREATH = Array.from({ length: 12 }, (_, i) =>
+  `<ellipse cx="50" cy="35.5" rx="4.6" ry="2.6" transform="rotate(${i * 30} 50 49) rotate(-30 50 35.5)"/>`).join('')
+  + '<circle cx="50" cy="49" r="13.5" fill="none" stroke="currentColor" stroke-width="4.5"/>'
+  + '<path d="M50 62l-7 -4.5v9zM50 62l7 -4.5v9z"/><path d="M48.6 63.5l-3.6 7h3.2l2.6 -5M51.4 63.5l3.6 7h-3.2l-2.6 -5"/>';
+
 const ICONS = {
   star: (c) => `<polygon points="${starPoints(50, 51, 18, 7.5)}" fill="${c}"/>`,
   snowflake: (c) => `<g fill="none" stroke="${c}" stroke-width="3.4" stroke-linecap="round">${SNOWFLAKE}</g>`,
@@ -42,6 +49,13 @@ const ICONS = {
   tree: (c) => `<path fill="${c}" d="M50 30L62 45H56L67 59H33L44 45H38ZM46.5 59h7v8h-7z"/>`,
   bell: (c) => `<path fill="${c}" d="M50 33C42.5 33 39.5 39.5 39.5 47V55L34.5 61H65.5L60.5 55V47C60.5 39.5 57.5 33 50 33ZM46 64a4 4 0 0 0 8 0Z"/><circle fill="${c}" cx="50" cy="31" r="2.6"/>`,
   holly: (c) => `<g fill="${c}"><ellipse cx="39.5" cy="45" rx="12" ry="5.8" transform="rotate(-28 39.5 45)"/><ellipse cx="60.5" cy="45" rx="12" ry="5.8" transform="rotate(28 60.5 45)"/><circle cx="50" cy="55" r="4.4"/><circle cx="43.5" cy="60" r="3.8"/><circle cx="56.5" cy="60" r="3.8"/></g>`,
+  wreath: (c) => `<g fill="${c}" color="${c}">${WREATH}</g>`,
+  candle: (c) => `<g fill="${c}"><path d="M50 29C54.5 35 55.5 39.5 50 42.5C44.5 39.5 45.5 35 50 29Z"/><path d="M43.5 45H56.5V67H43.5ZM43.5 45v6q2 3 4 0v-6z"/><rect x="38" y="66" width="24" height="3.6" rx="1.8"/></g>`,
+  ornament: (c) => `<path fill="${c}" fill-rule="evenodd" d="M36 56a14 14 0 1 0 28 0a14 14 0 1 0 -28 0ZM37.2 52.5h25.6v3.6H37.2ZM37.2 58.5h25.6v2.2H37.2Z"/><rect fill="${c}" x="45.5" y="37.5" width="9" height="5" rx="1"/><circle cx="50" cy="34.5" r="2.8" fill="none" stroke="${c}" stroke-width="1.8"/>`,
+  gift: (c) => `<g fill="${c}"><path fill-rule="evenodd" d="M36 48h28v18H36ZM48.4 48h3.2v18h-3.2Z"/><path fill-rule="evenodd" d="M34 41h32v6H34ZM48.4 41h3.2v6h-3.2Z"/><ellipse cx="44" cy="36.5" rx="6" ry="3.4" transform="rotate(-25 44 36.5)"/><ellipse cx="56" cy="36.5" rx="6" ry="3.4" transform="rotate(25 56 36.5)"/></g>`,
+  moon: (c) => `<g fill="${c}"><path d="M46.96 34.03A18 18 0 1 0 64.96 58.03A15 15 0 0 1 46.96 34.03Z"/><polygon points="${starPoints(61, 37, 6, 2.5)}"/></g>`,
+  candycane: (c) => `<path d="M56 67V42a7 7 0 0 0 -14 0v2" fill="none" stroke="${c}" stroke-width="6" stroke-linecap="round"/>`,
+  gingerbread: (c) => `<g fill="${c}"><circle cx="50" cy="35" r="6.5"/><path d="M41 44H59Q65 44 65 48.5Q65 53 60 53H58L61.5 64Q62.5 68 59 68Q56.5 68 55.5 65.5L50 58L44.5 65.5Q43.5 68 41 68Q37.5 68 38.5 64L42 53H40Q35 53 35 48.5Q35 44 41 44Z"/></g>`,
   initial: (c, letter) => `<text x="50" y="52" fill="${c}" text-anchor="middle" dominant-baseline="central" font-family="Georgia, 'Times New Roman', serif" font-size="36" font-weight="700">${letter}</text>`,
 };
 
@@ -53,6 +67,11 @@ export function sealSrc(sealId, nickname = '') {
   const kind = seal.id === 'initial' && !letter ? 'star' : seal.id;
   const key = `${seal.id}:${letter}`;
   if (sealCache.has(key)) return sealCache.get(key);
+  if (seal.sticker) {
+    const src = 'data:image/svg+xml,' + encodeURIComponent(stickerSvg(seal.sticker));
+    sealCache.set(key, src);
+    return src;
+  }
   const w = seal.wax;
   const icon = ICONS[kind];
   const svg = `<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 100 100">
@@ -71,7 +90,9 @@ ${icon(w, letter)}
 }
 
 export function sealImg(sealId, nickname, cls = 'seal') {
-  return h('img', { class: cls, src: sealSrc(sealId, nickname), alt: '', draggable: 'false' });
+  const img = h('img', { class: cls, src: sealSrc(sealId, nickname), alt: '', draggable: 'false' });
+  if (find('seal', sealId).sticker) img.classList.add('is-sticker');
+  return img;
 }
 
 // ---------- cards ----------

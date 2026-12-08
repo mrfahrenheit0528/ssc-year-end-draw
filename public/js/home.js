@@ -25,7 +25,7 @@ const done = data.people.filter((p) => p.done);
 // Decorative sample cards behind the button: made-up names, blank lines instead of wishes.
 const samples = [
   { nickname: 'Merry', design: { ...DEFAULT_DESIGN, card: 'snowfall', font: 'script', color: 'navy', envelope: 'airmail', seal: 'snowflake' } },
-  { nickname: 'Noel', design: { ...DEFAULT_DESIGN, card: 'kraft', font: 'typewriter', color: 'cocoa', envelope: 'kraft', seal: 'holly' } },
+  { nickname: 'Noel', design: { ...DEFAULT_DESIGN, card: 'kraft', font: 'typewriter', color: 'cocoa', envelope: 'kraft', seal: 'st-reindeer' } },
   { nickname: 'Joy', design: { ...DEFAULT_DESIGN, card: 'midnight', font: 'elegant', color: 'gold', envelope: 'starry', seal: 'bell' } },
 ];
 $('#fan').replaceChildren(...samples.map((p) => renderTile(p, { skeleton: true })));

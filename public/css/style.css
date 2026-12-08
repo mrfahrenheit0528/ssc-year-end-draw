@@ -239,3 +239,6 @@ table.members { width: 100%; border-collapse: collapse; font-size: .92rem; }
 form + p.small { margin-top: 1rem; }
 .stats + div .progress { margin-top: 1rem; }
 .tag { display: inline-block; font-size: .74rem; font-weight: 700; padding: .15rem .55rem; border-radius: 999px; background: #efe5d2; color: var(--ink); margin-left: .35rem; }
+div.center-page { min-height: 100vh; }
+.nick-form { margin-top: 1.2rem; max-width: 360px; }
+.wish-view { text-align: left; }

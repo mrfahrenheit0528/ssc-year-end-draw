@@ -1,42 +1,93 @@
-import { $, h, api, toast, setBusy, showError, fmtDate, requireAdmin, logout, startSnow } from './ui.js';
+import { $, h, api, toast, setBusy, showError, getMe, logout, startSnow } from './ui.js';
 import { deriveAuthKey, randomSalt } from './crypto-core.js';
 
 startSnow();
 
-const state = await requireAdmin();
-const me = state.me;
-$('#logout').addEventListener('click', () => logout());
-$('#admin-id').textContent = me.studentId;
+const show = (view) => {
+  for (const v of ['login', 'setup', 'panel']) $('#view-' + v).hidden = v !== view;
+};
 
-// Philippine time has no daylight saving: always UTC+8.
-const toLocalInput = (iso) => new Date(Date.parse(iso) + 8 * 3600e3).toISOString().slice(0, 16);
-const fromLocalInput = (v) => `${v}:00+08:00`;
+let me = await getMe();
+if (me?.role === 'admin' && me.status === 'active') startPanel();
+else if (me?.role === 'admin') show('setup');
+else show('login');
 
+// ---------- login ----------
+$('#login-form').addEventListener('submit', async (ev) => {
+  ev.preventDefault();
+  const err = $('#l-err');
+  showError(err, null);
+  const btn = ev.submitter || ev.target.querySelector('[type=submit]');
+  const studentId = $('#l-sid').value.trim().toUpperCase();
+  const password = $('#l-pw').value;
+  setBusy(btn, true, 'Checking…');
+  try {
+    const pre = await api('/admin/prelogin?id=' + encodeURIComponent(studentId));
+    const body = pre.setup
+      ? { studentId, authKey: await deriveAuthKey(password, pre.salt) }
+      : { studentId, password }; // first time: the shared first-time password
+    me = (await api('/admin/login', { method: 'POST', body })).me;
+    ev.target.reset();
+    if (me.status === 'active') startPanel();
+    else show('setup');
+  } catch (e) {
+    showError(err, e);
+  } finally {
+    setBusy(btn, false);
+  }
+});
+
+// ---------- first-time password ----------
+$('#setup-form').addEventListener('submit', async (ev) => {
+  ev.preventDefault();
+  const err = $('#s-err');
+  showError(err, null);
+  const pw1 = $('#s-pw1').value, pw2 = $('#s-pw2').value;
+  if (pw1.length < 10) return showError(err, new Error('Password must be at least 10 characters'));
+  if (pw1 !== pw2) return showError(err, new Error('The two passwords do not match'));
+  const btn = ev.submitter || ev.target.querySelector('[type=submit]');
+  setBusy(btn, true, 'Saving…');
+  try {
+    const salt = randomSalt();
+    me = (await api('/admin/setup', { method: 'POST', body: { salt, authKey: await deriveAuthKey(pw1, salt) } })).me;
+    ev.target.reset();
+    startPanel();
+  } catch (e) {
+    showError(err, e);
+  } finally {
+    setBusy(btn, false);
+  }
+});
+
+// ---------- panel ----------
 let data;
+
+function startPanel() {
+  show('panel');
+  $('#admin-id').textContent = me.studentId;
+  load().catch((e) => toast(e.message, 'error'));
+}
 
 async function load() {
   data = await api('/admin/overview');
   data.admins = data.users.filter((u) => u.role === 'admin');
-  data.users = data.users.filter((u) => u.role !== 'admin'); // participants only
+  data.users = data.users.filter((u) => u.role !== 'admin');
   renderStats();
   renderMembers();
   renderAdmins();
-  renderSettings();
 }
 
 function renderStats() {
   const u = data.users;
-  const active = u.filter((x) => x.status === 'active').length;
   const done = u.filter((x) => x.wishlistDone);
   const stat = (n, label) => h('div', { class: 'stat' }, h('b', {}, String(n)), h('span', {}, label));
   $('#stats').replaceChildren(
     stat(u.length, 'members'),
-    stat(active, 'have logged in'),
+    stat(u.filter((x) => x.status === 'active').length, 'have logged in'),
     stat(done.length, 'have a wishlist'),
   );
-  const pct = u.length ? Math.round((done.length / u.length) * 100) : 0;
   const bar = h('div', { class: 'progress-fill' });
-  bar.style.width = pct + '%';
+  bar.style.width = (u.length ? Math.round((done.length / u.length) * 100) : 0) + '%';
   const missing = u.filter((x) => !x.wishlistDone);
   $('#progress-panel').replaceChildren(
     h('div', { class: 'progress' }, bar),
@@ -46,54 +97,55 @@ function renderStats() {
   );
 }
 
+const action = (label, cls, onClick) => {
+  const b = h('button', { class: 'btn btn-small ' + cls, type: 'button' }, label);
+  b.addEventListener('click', async () => {
+    try { await onClick(); } catch (e) { toast(e.message, 'error'); }
+  });
+  return b;
+};
+
 function renderMembers() {
   $('#member-count').textContent = data.users.length;
-  $('#members').replaceChildren(...data.users.map((u) => {
-    const reset = h('button', { class: 'btn btn-small', type: 'button' }, 'Reset password');
-    reset.addEventListener('click', async () => {
-      if (!confirm(
-        `Reset ${u.name}'s password?\n\n` +
-        '• They log in again with the shared password and make a new password.\n' +
-        '• Their wishlist is kept.')) return;
-      await api('/admin/user-reset', { method: 'POST', body: { id: u.id } });
-      toast(`${u.nickname} was reset`);
-      load();
-    });
-    const del = h('button', { class: 'btn btn-small btn-danger', type: 'button', disabled: u.id === me.id }, 'Remove');
-    del.addEventListener('click', async () => {
-      if (!confirm(`Remove ${u.name} completely?`)) return;
-      await api('/admin/user-delete', { method: 'POST', body: { id: u.id } });
-      toast(`${u.nickname} was removed`);
-      load();
-    });
-    return h('tr', {},
-      h('td', {}, u.name),
-      h('td', {}, u.nickname),
-      h('td', {}, u.studentId),
-      h('td', {}, u.status === 'active' ? '✅ Logged in' : '⏳ Not yet'),
-      h('td', {}, u.wishlistDone ? '✅' : '—'),
-      h('td', { class: 'actions' }, reset, del),
-    );
-  }));
+  $('#members').replaceChildren(...data.users.map((u) => h('tr', {},
+    h('td', {}, u.name),
+    h('td', {}, u.nickname),
+    h('td', {}, u.studentId),
+    h('td', {}, u.status === 'active' ? '✅' : '—'),
+    h('td', {}, u.wishlistDone ? '✅' : '—'),
+    h('td', { class: 'actions' },
+      u.wishlistDone ? action('Clear wishlist', '', async () => {
+        if (!confirm(`Clear ${u.name}'s wishlist? They will need to write it again.`)) return;
+        await api('/admin/wishlist-clear', { method: 'POST', body: { id: u.id } });
+        toast(`${u.nickname}'s wishlist was cleared`);
+        load();
+      }) : null,
+      action('Remove', 'btn-danger', async () => {
+        if (!confirm(`Remove ${u.name} completely? Their wishlist is deleted too.`)) return;
+        await api('/admin/user-delete', { method: 'POST', body: { id: u.id } });
+        toast(`${u.nickname} was removed`);
+        load();
+      }),
+    ),
+  )));
 }
 
 function renderAdmins() {
   $('#admins').replaceChildren(...data.admins.map((u) => {
     const self = u.id === me.id;
-    const reset = h('button', { class: 'btn btn-small', type: 'button', disabled: self }, 'Reset password');
-    reset.addEventListener('click', async () => {
-      if (!confirm(`Reset the admin account ${u.studentId}? It will use the shared password again until a new one is set.`)) return;
+    const reset = action('Reset password', '', async () => {
+      if (!confirm(`Reset the admin account ${u.studentId}? It will use the first-time password again until a new one is set.`)) return;
       await api('/admin/user-reset', { method: 'POST', body: { id: u.id } });
       toast(`${u.studentId} was reset`);
       load();
     });
-    const del = h('button', { class: 'btn btn-small btn-danger', type: 'button', disabled: self }, 'Remove');
-    del.addEventListener('click', async () => {
+    const del = action('Remove', 'btn-danger', async () => {
       if (!confirm(`Remove the admin account ${u.studentId}?`)) return;
       await api('/admin/user-delete', { method: 'POST', body: { id: u.id } });
       toast(`${u.studentId} was removed`);
       load();
     });
+    reset.disabled = del.disabled = self;
     return h('tr', {},
       h('td', {}, u.studentId, self ? h('span', { class: 'tag' }, 'you') : null),
       h('td', {}, u.name),
@@ -102,6 +154,8 @@ function renderAdmins() {
     );
   }));
 }
+
+$('#logout').addEventListener('click', () => logout('/admin'));
 
 $('#pw-form').addEventListener('submit', async (ev) => {
   ev.preventDefault();
@@ -113,44 +167,17 @@ $('#pw-form').addEventListener('submit', async (ev) => {
   const btn = ev.submitter || ev.target.querySelector('[type=submit]');
   setBusy(btn, true, 'Updating…');
   try {
-    const fresh = (await api('/state')).me;
-    const currentAuthKey = await deriveAuthKey(cur, fresh.kdfSalt);
+    const pre = await api('/admin/prelogin?id=' + encodeURIComponent(me.studentId));
+    const currentAuthKey = await deriveAuthKey(cur, pre.salt);
     const newSalt = randomSalt();
     const newAuthKey = await deriveAuthKey(n1, newSalt);
-    await api('/password', { method: 'POST', body: { currentAuthKey, newSalt, newAuthKey } });
+    await api('/admin/password', { method: 'POST', body: { currentAuthKey, newSalt, newAuthKey } });
     ev.target.reset();
     toast('Admin password changed', 'ok');
   } catch (e) {
     showError(err, e);
   } finally {
     setBusy(btn, false);
-  }
-});
-
-function renderSettings() {
-  const s = data.settings;
-  $('#s-title').value = s.title;
-  $('#s-budget').value = s.budget;
-  $('#s-party').value = toLocalInput(s.partyAt);
-}
-
-$('#settings-form').addEventListener('submit', async (ev) => {
-  ev.preventDefault();
-  const err = $('#s-err');
-  showError(err, null);
-  try {
-    await api('/admin/settings', {
-      method: 'PUT',
-      body: {
-        title: $('#s-title').value,
-        budget: $('#s-budget').value,
-        partyAt: fromLocalInput($('#s-party').value),
-      },
-    });
-    toast(`Saved. Party: ${fmtDate(fromLocalInput($('#s-party').value))}.`, 'ok');
-    load();
-  } catch (e) {
-    showError(err, e);
   }
 });
 
@@ -185,5 +212,3 @@ $('#import-form').addEventListener('submit', async (ev) => {
     out.hidden = false;
   }
 });
-
-load().catch((e) => toast(e.message, 'error'));

@@ -1,14 +1,16 @@
 // SSC Year-End Draw — wishlist site. Uses only Node.js built-in modules.
 //
 // The draw itself happens face to face; this site is where everyone shares a wishlist.
-// No request logging, and IP addresses are never stored.
+// Wishlists are readable by anyone with the link. Members log in with their student
+// number only (to edit their own wishlist). Admins log in with a password at /admin.
+// No request logging, and IP addresses are never stored (only kept in memory for rate limits).
 
 import http from 'node:http';
 import { readFile } from 'node:fs/promises';
 import path from 'node:path';
 import crypto from 'node:crypto';
 import { fileURLToPath } from 'node:url';
-import { db, getSetting, setSetting } from './db.js';
+import { db, getSetting } from './db.js';
 import { HttpError, fail, text, studentId, addUser, importCsv, resetUser } from './users.js';
 
 const ROOT = path.resolve(path.dirname(fileURLToPath(import.meta.url)), '..', 'public');
@@ -16,10 +18,15 @@ const PORT = Number(process.env.PORT || 3000);
 const HOST = process.env.HOST || '127.0.0.1';
 const SECURE = process.env.COOKIE_SECURE === '1';
 const DEFAULT_PASSWORD = process.env.DEFAULT_PASSWORD || '';
-const SESSION_MS = 7 * 24 * 3600 * 1000;
+const PARTY_AT = process.env.PARTY_AT || '2026-12-19T18:00:00+08:00';
+const SESSION_MS = 30 * 24 * 3600 * 1000;
 
+if (Number.isNaN(Date.parse(PARTY_AT))) {
+  console.error('PARTY_AT in the .env file is not a valid date, e.g. 2026-12-19T18:00:00+08:00');
+  process.exit(1);
+}
 if (DEFAULT_PASSWORD.length < 6) {
-  console.error('Please set DEFAULT_PASSWORD (at least 6 characters) in the .env file.');
+  console.error('Please set DEFAULT_PASSWORD (the first-time admin password, at least 6 characters) in the .env file.');
   process.exit(1);
 }
 
@@ -62,7 +69,17 @@ function limiter(max, windowMs) {
     return e.n <= max;
   };
 }
-const loginLimit = limiter(10, 15 * 60 * 1000);   // per student ID
+const adminLoginLimit = limiter(10, 15 * 60 * 1000);   // per admin ID
+const memberLoginLimit = limiter(30, 15 * 60 * 1000);  // per IP, slows down guessing student numbers
+
+// Behind Caddy every request comes from 127.0.0.1; Caddy appends the real address
+// as the last X-Forwarded-For entry. Used only for the in-memory rate limit.
+function clientIp(req) {
+  const remote = req.socket.remoteAddress || '';
+  const fwd = req.headers['x-forwarded-for'];
+  if (fwd && /^(::ffff:)?127\.|^::1$/.test(remote)) return String(fwd).split(',').pop().trim();
+  return remote;
+}
 
 function parseCookies(header = '') {
   const out = {};
@@ -116,13 +133,10 @@ function currentUser(req) {
 setInterval(() => db.prepare('DELETE FROM sessions WHERE expires < ?').run(Date.now()), 3600 * 1000).unref();
 
 // ---------------------------------------------------------------- views
-function publicSettings() {
-  return { title: getSetting('title'), partyAt: getSetting('party_at'), budget: getSetting('budget') };
-}
 function meView(u) {
   return {
     id: u.id, studentId: u.student_id, name: u.name, nickname: u.nickname,
-    role: u.role, status: u.status, wishlistDone: !!u.wishlist_done, kdfSalt: u.kdf_salt,
+    role: u.role, status: u.status, wishlistDone: !!u.wishlist_done,
   };
 }
 function parseWishlist(raw) {
@@ -134,19 +148,52 @@ const userById = (id) => db.prepare('SELECT * FROM users WHERE id = ?').get(id);
 const routes = new Map();
 const route = (method, p, opts, handler) => routes.set(`${method} ${p}`, { ...opts, handler });
 
-// --- login ---
-route('GET', '/api/prelogin', {}, ({ url }) => {
+// --- public: everyone's wishlists (no login needed) ---
+route('GET', '/api/wishlists', {}, () => ({
+  partyAt: PARTY_AT,
+  people: db.prepare(`SELECT id, name, nickname, wishlist, wishlist_done FROM users
+                      WHERE role = 'member' ORDER BY nickname COLLATE NOCASE, name COLLATE NOCASE`).all()
+    .map((r) => ({
+      id: r.id, name: r.name, nickname: r.nickname, done: !!r.wishlist_done,
+      ...(r.wishlist_done ? parseWishlist(r.wishlist) : { items: [], notes: '' }),
+    })),
+}));
+
+// Who is logged in on this browser (null if nobody).
+route('GET', '/api/me', { auth: 'optional' }, ({ user }) => ({ me: user ? meView(user) : null }));
+
+// --- member login: student number only ---
+route('POST', '/api/login', {}, ({ req, body, res }) => {
+  const ip = clientIp(req);
+  if (!memberLoginLimit(ip)) fail(429, 'Too many tries. Please wait 15 minutes.');
+  const sid = studentId(body.studentId);
+  const u = db.prepare("SELECT * FROM users WHERE student_id = ? AND role = 'member'").get(sid);
+  if (!u) fail(401, 'That student number isn’t on the council list. Check it, or message the admin.');
+  db.prepare("UPDATE users SET status = 'active' WHERE id = ?").run(u.id);
+  res.setHeader('Set-Cookie', createSession(u.id));
+  return { me: meView(userById(u.id)) };
+});
+
+route('POST', '/api/logout', {}, ({ req, res }) => {
+  const tok = parseCookies(req.headers.cookie).sid;
+  if (tok) db.prepare('DELETE FROM sessions WHERE token_hash = ?').run(sha256(tok).toString('base64url'));
+  res.setHeader('Set-Cookie', sessionCookie('', 0));
+  return { ok: true };
+});
+
+// --- admin login (password; the first time with the shared DEFAULT_PASSWORD) ---
+route('GET', '/api/admin/prelogin', {}, ({ url }) => {
   const sid = studentId(url.searchParams.get('id'));
-  const u = db.prepare('SELECT status, kdf_salt FROM users WHERE student_id = ?').get(sid);
+  const u = db.prepare("SELECT status, kdf_salt FROM users WHERE student_id = ? AND role = 'admin'").get(sid);
   if (u && u.status === 'new') return { setup: false };
   return { setup: true, salt: u?.kdf_salt || fakeSalt(sid) };
 });
 
-route('POST', '/api/login', {}, ({ body, res }) => {
+route('POST', '/api/admin/login', {}, ({ body, res }) => {
   const sid = studentId(body.studentId);
-  if (!loginLimit(sid)) fail(429, 'Too many attempts. Please wait 15 minutes.');
-  const u = db.prepare('SELECT * FROM users WHERE student_id = ?').get(sid);
-  const bad = () => fail(401, 'Wrong student ID or password');
+  if (!adminLoginLimit(sid)) fail(429, 'Too many attempts. Please wait 15 minutes.');
+  const u = db.prepare("SELECT * FROM users WHERE student_id = ? AND role = 'admin'").get(sid);
+  const bad = () => fail(401, 'Wrong admin ID or password');
   if (!u) bad();
   if (u.status === 'new') {
     if (typeof body.password !== 'string' || !safeEqual(body.password, DEFAULT_PASSWORD)) bad();
@@ -157,28 +204,16 @@ route('POST', '/api/login', {}, ({ body, res }) => {
   return { me: meView(u) };
 });
 
-route('POST', '/api/logout', {}, ({ req, res }) => {
-  const tok = parseCookies(req.headers.cookie).sid;
-  if (tok) db.prepare('DELETE FROM sessions WHERE token_hash = ?').run(sha256(tok).toString('base64url'));
-  res.setHeader('Set-Cookie', sessionCookie('', 0));
-  return { ok: true };
-});
-
-// --- first-time setup (only for accounts still on the shared password) ---
-// Members also confirm their nickname; admin accounts only set a password.
-route('POST', '/api/setup', { auth: 'new' }, ({ user, body }) => {
+route('POST', '/api/admin/setup', { auth: 'admin-new' }, ({ user, body }) => {
   const salt = token(body.salt, B64, 64, 'salt');
   const authKey = token(body.authKey, B64, 64, 'key');
-  const nickname = user.role === 'member'
-    ? text(body.nickname, { max: 30, min: 1, name: 'Nickname' }) : user.nickname;
-  db.prepare(`UPDATE users SET nickname = ?, kdf_salt = ?, auth_hash = ?, status = 'active'
-              WHERE id = ? AND status = 'new'`)
-    .run(nickname, salt, hashSecret(authKey), user.id);
+  db.prepare(`UPDATE users SET kdf_salt = ?, auth_hash = ?, status = 'active' WHERE id = ? AND status = 'new'`)
+    .run(salt, hashSecret(authKey), user.id);
   return { me: meView(userById(user.id)) };
 });
 
-route('POST', '/api/password', { auth: 'active' }, ({ user, body, res }) => {
-  if (!loginLimit(user.student_id)) fail(429, 'Too many attempts. Please wait 15 minutes.');
+route('POST', '/api/admin/password', { auth: 'admin' }, ({ user, body, res }) => {
+  if (!adminLoginLimit(user.student_id)) fail(429, 'Too many attempts. Please wait 15 minutes.');
   if (!verifySecret(String(body.currentAuthKey ?? ''), user.auth_hash)) fail(401, 'Current password is wrong');
   const salt = token(body.newSalt, B64, 64, 'salt');
   const authKey = token(body.newAuthKey, B64, 64, 'key');
@@ -188,22 +223,7 @@ route('POST', '/api/password', { auth: 'active' }, ({ user, body, res }) => {
   return { ok: true };
 });
 
-// --- app data ---
-route('GET', '/api/state', { auth: 'any' }, ({ user }) => ({
-  me: meView(user), settings: publicSettings(), serverNow: Date.now(),
-}));
-
-// Every member's wishlist in one go (also those not made yet, so anyone can be found by name).
-// Everyone downloads the whole list, so the server can't tell whose wishlist you were looking for.
-route('GET', '/api/wishlists', { auth: 'member' }, () => ({
-  people: db.prepare(`SELECT id, name, nickname, wishlist, wishlist_done FROM users
-                      WHERE role = 'member' ORDER BY nickname COLLATE NOCASE, name COLLATE NOCASE`).all()
-    .map((r) => ({
-      id: r.id, name: r.name, nickname: r.nickname, done: !!r.wishlist_done,
-      ...(r.wishlist_done ? parseWishlist(r.wishlist) : { items: [], notes: '' }),
-    })),
-}));
-
+// --- my account (members) ---
 route('GET', '/api/wishlist', { auth: 'member' }, ({ user }) => parseWishlist(user.wishlist));
 
 route('PUT', '/api/wishlist', { auth: 'member' }, ({ user, body }) => {
@@ -217,6 +237,12 @@ route('PUT', '/api/wishlist', { auth: 'member' }, ({ user, body }) => {
   return { ok: true };
 });
 
+route('PUT', '/api/nickname', { auth: 'member' }, ({ user, body }) => {
+  const nickname = text(body.nickname, { max: 30, min: 1, name: 'Nickname' });
+  db.prepare('UPDATE users SET nickname = ? WHERE id = ?').run(nickname, user.id);
+  return { me: meView(userById(user.id)) };
+});
+
 // --- admin ---
 route('GET', '/api/admin/overview', { auth: 'admin' }, () => ({
   users: db.prepare(`SELECT id, student_id, name, nickname, role, status, wishlist_done FROM users
@@ -225,7 +251,6 @@ route('GET', '/api/admin/overview', { auth: 'admin' }, () => ({
       id: u.id, studentId: u.student_id, name: u.name, nickname: u.nickname, role: u.role,
       status: u.status, wishlistDone: !!u.wishlist_done,
     })),
-  settings: publicSettings(),
 }));
 
 route('POST', '/api/admin/users', { auth: 'admin' }, ({ body }) => {
@@ -236,8 +261,19 @@ route('POST', '/api/admin/users', { auth: 'admin' }, ({ body }) => {
 route('POST', '/api/admin/import', { auth: 'admin' }, ({ body }) =>
   importCsv(text(body.csv, { max: 50000, min: 1, name: 'CSV' })));
 
-route('POST', '/api/admin/user-reset', { auth: 'admin' }, ({ body }) => {
-  resetUser(Number(body.id));
+// Puts an admin account back on the shared first-time password.
+route('POST', '/api/admin/user-reset', { auth: 'admin' }, ({ user, body }) => {
+  const id = Number(body.id);
+  if (id === user.id) fail(400, 'Use “Change my admin password” for your own account');
+  const target = userById(id);
+  if (!target || target.role !== 'admin') fail(400, 'Only admin accounts have a password to reset');
+  resetUser(id);
+  return { ok: true };
+});
+
+// Clears a member's wishlist (e.g. someone wrote something inappropriate).
+route('POST', '/api/admin/wishlist-clear', { auth: 'admin' }, ({ body }) => {
+  db.prepare("UPDATE users SET wishlist = NULL, wishlist_done = 0 WHERE id = ? AND role = 'member'").run(Number(body.id));
   return { ok: true };
 });
 
@@ -246,16 +282,6 @@ route('POST', '/api/admin/user-delete', { auth: 'admin' }, ({ user, body }) => {
   if (id === user.id) fail(400, "You can't delete your own account");
   db.prepare('DELETE FROM users WHERE id = ?').run(id);
   return { ok: true };
-});
-
-route('PUT', '/api/admin/settings', { auth: 'admin' }, ({ body }) => {
-  const title = text(body.title, { max: 80, min: 1, name: 'Title' });
-  const budget = text(body.budget ?? '', { max: 60, name: 'Budget' });
-  if (typeof body.partyAt !== 'string' || Number.isNaN(Date.parse(body.partyAt))) fail(400, 'Invalid party date');
-  setSetting('title', title);
-  setSetting('budget', budget);
-  setSetting('party_at', body.partyAt);
-  return { settings: publicSettings() };
 });
 
 // ---------------------------------------------------------------- static files
@@ -287,6 +313,7 @@ const SECURITY_HEADERS = {
     "connect-src 'self'; font-src 'self'; object-src 'none'; base-uri 'none'; form-action 'self'; frame-ancestors 'none'",
   'X-Content-Type-Options': 'nosniff',
   'Referrer-Policy': 'no-referrer',
+  'X-Robots-Tag': 'noindex, nofollow',
   'X-Frame-Options': 'DENY',
   'Cross-Origin-Opener-Policy': 'same-origin',
   'Permissions-Policy': 'camera=(), microphone=(), geolocation=(), interest-cohort=()',
@@ -306,11 +333,12 @@ const server = http.createServer(async (req, res) => {
     if (req.method !== 'GET') ctx.body = await readJson(req);
     if (r.auth) {
       const user = currentUser(req);
-      if (!user) fail(401, 'Please log in');
-      if ((r.auth === 'active' || r.auth === 'member') && user.status !== 'active') fail(403, 'Please finish setting up your account');
-      if (r.auth === 'member' && user.role !== 'member') fail(403, 'Admin accounts don’t have a wishlist');
-      if (r.auth === 'new' && user.status !== 'new') fail(409, 'Your account is already set up');
-      if (r.auth === 'admin' && (user.role !== 'admin' || user.status !== 'active')) fail(403, 'Admins only');
+      if (r.auth !== 'optional') {
+        if (!user) fail(401, 'Please log in');
+        if (r.auth === 'member' && user.role !== 'member') fail(403, 'Admin accounts don’t have a wishlist');
+        if (r.auth === 'admin' && (user.role !== 'admin' || user.status !== 'active')) fail(403, 'Admins only');
+        if (r.auth === 'admin-new' && (user.role !== 'admin' || user.status !== 'new')) fail(409, 'This admin account is already set up');
+      }
       ctx.user = user;
     }
     const out = await r.handler(ctx);

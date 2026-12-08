@@ -54,8 +54,7 @@ export function addUser({ studentId: sid, name, nickname, role }) {
   }
 }
 
-// Back to "first login": they sign in with the shared password and make a new one.
-// Their wishlist is kept.
+// Admin accounts: back to the shared first-time password (DEFAULT_PASSWORD).
 export function resetUser(id) {
   transaction(() => {
     db.prepare("UPDATE users SET status = 'new', kdf_salt = NULL, auth_hash = NULL WHERE id = ?").run(id);

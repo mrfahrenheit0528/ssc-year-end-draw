@@ -20,9 +20,9 @@ db.exec(`
     name          TEXT NOT NULL,
     nickname      TEXT NOT NULL,
     role          TEXT NOT NULL DEFAULT 'member',   -- 'member' | 'admin'
-    status        TEXT NOT NULL DEFAULT 'new',      -- 'new' (must set password) | 'active'
-    kdf_salt      TEXT,          -- salt for the browser-side password KDF
-    auth_hash     TEXT,          -- scrypt(authKey); the server never sees the password
+    status        TEXT NOT NULL DEFAULT 'new',      -- 'new' | 'active' (members: has logged in; admins: password set)
+    kdf_salt      TEXT,          -- admins only: salt for the browser-side password KDF
+    auth_hash     TEXT,          -- admins only: scrypt(authKey); the server never sees the password
     wishlist      TEXT,          -- JSON { items: [], notes: '' }
     wishlist_done INTEGER NOT NULL DEFAULT 0
   );
@@ -38,16 +38,13 @@ db.exec(`
     value TEXT NOT NULL
   );
 
-  -- Left over from the old version (draw + letters), if this database is that old.
+  -- Left over from older versions (draw, letters, event settings), if this database is that old.
   DROP TABLE IF EXISTS messages;
   DROP TABLE IF EXISTS assignments;
-  DELETE FROM settings WHERE key IN ('unlock_at', 'draw_open', 'send_key');
+  DELETE FROM settings WHERE key IN ('unlock_at', 'draw_open', 'send_key', 'title', 'party_at', 'budget');
 `);
 
 const DEFAULTS = {
-  title: 'SSC Year-End Draw 2026',
-  party_at: '2026-12-19T18:00:00+08:00',
-  budget: '',
   server_secret: () => crypto.randomBytes(32).toString('base64url'),
 };
 for (const [key, val] of Object.entries(DEFAULTS)) {

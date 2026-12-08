@@ -3,32 +3,35 @@
 <head>
   <meta charset="utf-8">
   <meta name="viewport" content="width=device-width, initial-scale=1">
-  <title>SSC Year-End Draw 2026</title>
+  <meta name="robots" content="noindex, nofollow">
+  <title>SSC Year-End Draw 2026 · Wishlists</title>
   <link rel="icon" href="/favicon.svg" type="image/svg+xml">
   <link rel="stylesheet" href="/css/style.css">
-  <script type="module" src="/js/login.js"></script>
+  <script type="module" src="/js/home.js"></script>
 </head>
-<body class="center-page">
+<body>
   <canvas id="snow" aria-hidden="true"></canvas>
-  <main class="card login-card">
-    <div class="ornament" aria-hidden="true">🎄</div>
-    <p class="eyebrow">Supreme Student Council</p>
-    <h1>Year-End Draw 2026</h1>
-    <p class="lead">Share your wishlist and find out what your monito/monita wants for Christmas.</p>
 
-    <form id="login-form" autocomplete="on">
-      <label>Student ID
-        <input id="sid" name="username" autocomplete="username" required placeholder="e.g. 2023-01234">
-      </label>
-      <label>Password
-        <input id="pw" name="password" type="password" autocomplete="current-password" required>
-      </label>
-      <p id="err" class="error" role="alert" hidden></p>
-      <button class="btn btn-primary btn-block" type="submit">Log in</button>
-    </form>
+  <header class="topbar">
+    <div class="topbar-inner">
+      <div>
+        <p class="eyebrow">Supreme Student Council</p>
+        <h1>Year-End Draw 2026 🎄</h1>
+      </div>
+      <div class="topbar-actions">
+        <a id="account-btn" class="btn btn-ghost" href="/login">Log in</a>
+      </div>
+    </div>
+    <div class="party-banner">
+      <span>🎉 Party: <strong id="party-date"></strong></span>
+      <span class="countdown" id="party-countdown"></span>
+    </div>
+  </header>
 
-    <p class="small muted">First time here? Use the shared password from the council group chat. You will make your own password next.</p>
-    <p class="small muted">Forgot your password? Ask the admin to reset your account. Your wishlist stays.</p>
+  <main class="container" id="main">
+    <p id="loading" class="card center muted">Loading wishlists…</p>
   </main>
+
+  <footer class="footer">Made with ❤️ by the SSC</footer>
 </body>
 </html>

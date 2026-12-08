@@ -4,12 +4,11 @@ The Supreme Student Council's year-end gift exchange site. The draw itself happe
 
 ## Features
 
-- **Login with student ID.** Everyone starts with one shared password and must make their own before they can use the site.
-- **Wishlist** right after first login (1–5 items plus notes). Members can edit it anytime and see the gift budget.
-- **Everyone's wishlists** in one searchable page. After the draw, a member can mark who their monito/monita is. That mark is saved only on their own device (never sent to the server) and stays hidden until they tap "Show".
-- **Separate admin accounts** that manage the site but don't have a wishlist.
-- **Admin panel.** Add or import members, set the event title, party date and budget, see who still has no wishlist, reset forgotten passwords (the wishlist is kept), and remove members.
-- Christmas theme with falling snow and a party countdown. Works on phones.
+- **Wishlists are the main page.** Anyone with the link can browse everyone's wishlists, with a search by name or nickname, plus a party countdown.
+- **Members log in with their student number only** (top-right "Log in" button). On their account page they edit their wishlist (1–5 items plus notes) and nickname.
+- **"This is my monito/monita".** After the face-to-face draw, a member can pin who they drew. The pin is saved only on their own device (never sent to the server) and stays hidden until they tap "Show".
+- **Admin panel at `/admin`**, not linked from the main site, with its own password login. Add or import members, see who has logged in and who still has no wishlist, clear an inappropriate wishlist, and remove members.
+- Christmas theme with falling snow. Works on phones.
 - **No third-party packages.** It uses only Node.js built-ins, which leaves less code that could be compromised.
 
 ## Run it on your computer
@@ -17,7 +16,7 @@ The Supreme Student Council's year-end gift exchange site. The draw itself happe
 Requires **Node.js 22.13 or newer** (24 recommended).
 
 ```bash
-cp .env.example .env          # then edit DEFAULT_PASSWORD
+cp .env.example .env          # then edit DEFAULT_PASSWORD (first-time admin password) and PARTY_AT
 cp members.example.csv members.csv   # put the real members in here
 npm run import -- members.csv
 npm start                     # open http://127.0.0.1:3000
@@ -25,7 +24,7 @@ npm start                     # open http://127.0.0.1:3000
 
 `members.csv` columns: `studentId,name,nickname,role`. Leave role blank for officers and advisers.
 
-**Admin accounts are separate from officer accounts.** Add one row like `ADMIN,SSC Admin,Admin,admin`. The admin logs in with the ID `ADMIN` and manages the site. If you're an officer too, you also have your normal member row for your own wishlist. Forgot the admin password? On the server, run `npm run reset-account -- ADMIN`.
+**Admin accounts are separate from officer accounts.** Add one row like `ADMIN,SSC Admin,Admin,admin`. The admin opens `/admin`, logs in as `ADMIN` with the `DEFAULT_PASSWORD` the first time, and then sets their own password. If you're an officer too, you also have your normal member row for your own wishlist. Forgot the admin password? On the server, run `npm run reset-account -- ADMIN`.
 
 To preview with sample data: `npm run demo`.
 
@@ -35,14 +34,14 @@ To deploy on the Oracle Cloud server, see **[DEPLOY.md](DEPLOY.md)**.
 
 | What | Who can see it |
 |---|---|
-| Wishlists | All council members (don't put anything private there) |
+| Names, nicknames and wishlists | Anyone with the site link (don't put anything private in a wishlist) |
+| Student numbers | Only the admin |
 | Who your monito/monita is | Only you, on your own device |
-| Passwords | Nobody. The server never receives them. |
+| Admin password | Nobody. It is hashed in the browser; the server only stores an scrypt hash of a derived key. |
 
-- Passwords are hashed in the browser (PBKDF2-SHA256, 600,000 rounds). The server only receives a derived login key and stores an scrypt hash of it.
-- The browser downloads every wishlist at once, so the server can't tell whose wishlist you looked at.
-- No request logs, no IP addresses stored. Login cookies are HttpOnly and SameSite=Strict, and pages use a strict Content Security Policy.
-- The shared first-time password means anyone who knows it and a member's student ID could claim that account first. Ask everyone to log in soon. If an account was taken, the admin can reset it.
+- **Student-number login is convenience, not security.** Anyone who knows a member's student number can log in as them and change their wishlist. That's acceptable for a wishlist; the admin can see the result and clear a wishlist if someone abuses it. Member logins are rate-limited per IP to slow down guessing.
+- Pages are marked `noindex` so search engines don't list them, but anyone with the link can still view them.
+- No request logs, and IP addresses are never stored (they are only kept in memory for the rate limit). Login cookies are HttpOnly and SameSite=Strict, and pages use a strict Content Security Policy.
 
 ## Project layout
 

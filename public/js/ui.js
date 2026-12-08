@@ -88,41 +88,9 @@ export function countdown(el, targetIso, serverOffset = 0, onDone) {
   return setInterval(tick, 1000);
 }
 
-// Member pages: logged in as a member who has finished setting up.
-export async function requireMember() {
-  let state;
-  try {
-    state = await api('/state');
-  } catch (e) {
-    if (e.status === 401) location.replace('/');
-    throw e;
-  }
-  if (state.me.status !== 'active') { location.replace('/setup'); throw new Error('setup'); }
-  if (state.me.role === 'admin') { location.replace('/admin'); throw new Error('admin'); }
-  if (!state.me.wishlistDone) { location.replace('/setup#wishlist'); throw new Error('wishlist'); }
-  state.serverOffset = state.serverNow - Date.now();
-  return state;
-}
-
-// Admin pages: logged in as an admin account.
-export async function requireAdmin() {
-  let state;
-  try {
-    state = await api('/state');
-  } catch (e) {
-    if (e.status === 401) location.replace('/');
-    throw e;
-  }
-  if (state.me.status !== 'active') { location.replace('/setup'); throw new Error('setup'); }
-  if (state.me.role !== 'admin') { location.replace('/home'); throw new Error('member'); }
-  return state;
-}
-
-// Where to go after logging in.
-export function homeFor(me) {
-  if (me.status !== 'active') return '/setup';
-  if (me.role === 'admin') return '/admin';
-  return me.wishlistDone ? '/home' : '/setup#wishlist';
+// Who is logged in on this browser, or null.
+export async function getMe() {
+  try { return (await api('/me')).me; } catch { return null; }
 }
 
 export async function logout(to = '/') {

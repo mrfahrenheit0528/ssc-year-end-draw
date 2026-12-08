@@ -10,9 +10,8 @@ import { randomSalt, deriveAuthKey } from '../public/js/crypto-core.js';
 const PORT = process.env.PORT || '3000';
 const BASE = `http://127.0.0.1:${PORT}`;
 const DB = 'data/demo.db';
-const SHARED = 'welcome2026';
+const SHARED = 'welcome2026'; // first-time admin password
 const ADMIN_PW = 'demo-admin-2026';
-const MEMBER_PW = 'demo-pass-2026';
 
 if (process.argv.includes('--reset')) for (const f of [DB, DB + '-wal', DB + '-shm']) rmSync(f, { force: true });
 const fresh = !existsSync(DB);
@@ -28,15 +27,15 @@ for (let i = 0; i < 50; i++) {
 }
 
 const MEMBERS = [
-  ['2026-0001', 'Juan Dela Cruz', 'Juan', '', MEMBER_PW],
-  ['2026-0002', 'Maria Santos', 'Mia', '', MEMBER_PW],
-  ['2026-0003', 'Carlo Reyes', 'Carlo', '', MEMBER_PW],
-  ['2026-0004', 'Andrea Villanueva', 'Andi', '', MEMBER_PW],
-  ['2026-0005', 'Miguel Bautista', 'Migs', '', MEMBER_PW],
-  ['2026-0006', 'Patricia Gomez', 'Pat', '', MEMBER_PW],
-  ['2026-0007', 'Rafael Mendoza', 'Raf', '', MEMBER_PW],
-  ['2026-0008', 'Bea Navarro', 'Bea', '', null], // left on the shared password to try first login
-  ['2026-0009', 'Kevin Castillo', 'Kev', '', MEMBER_PW], // logged in, no wishlist yet
+  ['2026-0001', 'Juan Dela Cruz', 'Juan', '', true],
+  ['2026-0002', 'Maria Santos', 'Mia', '', true],
+  ['2026-0003', 'Carlo Reyes', 'Carlo', '', true],
+  ['2026-0004', 'Andrea Villanueva', 'Andi', '', true],
+  ['2026-0005', 'Miguel Bautista', 'Migs', '', true],
+  ['2026-0006', 'Patricia Gomez', 'Pat', '', true],
+  ['2026-0007', 'Rafael Mendoza', 'Raf', '', true],
+  ['2026-0008', 'Bea Navarro', 'Bea', '', false], // hasn't logged in yet
+  ['2026-0009', 'Kevin Castillo', 'Kev', '', true], // logged in, no wishlist yet
 ];
 const WISHES = [
   [['Black coffee tumbler', 'Any book by Bob Ong', 'Desk plant (succulent)'], 'Not a fan of scented stuff.'],
@@ -68,26 +67,18 @@ async function seed() {
   ins.run('ADMIN', 'SSC Admin', 'Admin', 'admin');
   db.close();
 
-  const setUp = async (sid, pw, nickname) => {
-    const { cookie } = await call(null, '/api/login', { studentId: sid, password: SHARED });
-    const salt = randomSalt();
-    await call(cookie, '/api/setup', { salt, authKey: await deriveAuthKey(pw, salt), nickname });
-    return cookie;
-  };
+  const { cookie: adminCookie } = await call(null, '/api/admin/login', { studentId: 'ADMIN', password: SHARED });
+  const salt = randomSalt();
+  await call(adminCookie, '/api/admin/setup', { salt, authKey: await deriveAuthKey(ADMIN_PW, salt) });
 
-  const adminCookie = await setUp('ADMIN', ADMIN_PW);
-  for (const [i, [sid, , nick, , pw]] of MEMBERS.entries()) {
-    if (!pw) continue;
-    const cookie = await setUp(sid, pw, nick);
+  for (const [i, [sid, , , , loggedIn]] of MEMBERS.entries()) {
+    if (!loggedIn) continue;
+    const { cookie } = await call(null, '/api/login', { studentId: sid });
     if (WISHES[i]) {
       const [items, notes] = WISHES[i];
       await call(cookie, '/api/wishlist', { items, notes }, 'PUT');
     }
   }
-
-  await call(adminCookie, '/api/admin/settings', {
-    title: 'SSC Year-End Draw 2026', budget: '₱300 – ₱500', partyAt: '2026-12-19T18:00:00+08:00',
-  }, 'PUT');
 }
 
 if (fresh) {
@@ -102,8 +93,8 @@ if (fresh) {
 console.log(`
   Demo running at ${BASE}  (press Ctrl+C to stop)
 
-  Admin account:    ADMIN  /  ${ADMIN_PW}
-  Officers:         2026-0001 … 2026-0007  /  ${MEMBER_PW}   (all have wishlists)
-                    2026-0009 Kev  /  ${MEMBER_PW}   (logged in, no wishlist yet)
-  First-time login: 2026-0008 Bea  /  ${SHARED}   (shared password, try the setup flow)
+  Main page (wishlists):  ${BASE}/
+  Member login:           student number only, e.g. 2026-0001 (Juan, has a wishlist)
+                          2026-0008 Bea / 2026-0009 Kev have no wishlist yet
+  Admin:                  ${BASE}/admin   ADMIN  /  ${ADMIN_PW}
 `);

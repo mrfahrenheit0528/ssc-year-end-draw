@@ -3,6 +3,7 @@
 <head>
   <meta charset="utf-8">
   <meta name="viewport" content="width=device-width, initial-scale=1">
+  <meta name="robots" content="noindex, nofollow">
   <title>Admin · SSC Year-End Draw</title>
   <link rel="icon" href="/favicon.svg" type="image/svg+xml">
   <link rel="stylesheet" href="/css/style.css">
@@ -10,90 +11,117 @@
 </head>
 <body>
   <canvas id="snow" aria-hidden="true"></canvas>
-  <header class="topbar">
-    <div class="topbar-inner">
-      <div>
-        <p class="eyebrow">Admin panel · <span id="admin-id"></span></p>
-        <h1>Year-End Draw admin</h1>
-      </div>
-      <div class="topbar-actions">
-        <button id="logout" class="btn btn-ghost" type="button">Log out</button>
-      </div>
-    </div>
-  </header>
 
-  <main class="container admin">
-    <section class="card">
-      <h2>Wishlist progress</h2>
-      <div class="stats" id="stats"></div>
-      <div id="progress-panel"></div>
-    </section>
-
-    <section class="card">
-      <h2>Event settings</h2>
-      <form id="settings-form" class="grid-2">
-        <label>Event title <input id="s-title" maxlength="80" required></label>
-        <label>Gift budget (e.g. ₱300–₱500) <input id="s-budget" maxlength="60"></label>
-        <label>Party date &amp; time (Philippine time) <input id="s-party" type="datetime-local" required></label>
-        <p id="s-err" class="error" role="alert" hidden></p>
-        <div><button class="btn btn-primary" type="submit">Save settings</button></div>
-      </form>
-    </section>
-
-    <section class="card">
-      <div class="section-head">
-        <h2>Members (<span id="member-count">0</span>)</h2>
-      </div>
-      <div class="table-wrap">
-        <table class="members">
-          <thead><tr><th>Name</th><th>Nickname</th><th>Student ID</th><th>Status</th><th>Wishlist</th><th></th></tr></thead>
-          <tbody id="members"></tbody>
-        </table>
-      </div>
-    </section>
-
-    <section class="card">
-      <h2>Add members</h2>
-      <form id="add-form" class="grid-2">
-        <label>Student ID (or a login ID like ADMIN2 for admins) <input id="a-sid" required></label>
-        <label>Full name <input id="a-name" maxlength="80" required></label>
-        <label>Nickname <input id="a-nick" maxlength="30" placeholder="Defaults to first name"></label>
-        <label>Account type
-          <select id="a-role"><option value="member">Officer / adviser (has a wishlist)</option><option value="admin">Admin account (manages only)</option></select>
+  <!-- Admin login -->
+  <div id="view-login" class="center-page" hidden>
+    <main class="card login-card">
+      <div class="ornament" aria-hidden="true">🔐</div>
+      <p class="eyebrow">Year-End Draw 2026</p>
+      <h1>Admin login</h1>
+      <form id="login-form" autocomplete="on">
+        <label>Admin ID
+          <input id="l-sid" name="username" autocomplete="username" required placeholder="e.g. ADMIN">
         </label>
-        <p id="a-err" class="error" role="alert" hidden></p>
-        <div><button class="btn btn-primary" type="submit">Add member</button></div>
+        <label>Password
+          <input id="l-pw" name="password" type="password" autocomplete="current-password" required>
+        </label>
+        <p id="l-err" class="error" role="alert" hidden></p>
+        <button class="btn btn-primary btn-block" type="submit">Log in</button>
       </form>
-      <details class="import">
-        <summary>Add many at once (paste CSV)</summary>
-        <p class="small muted">One member per line: <code>studentId,name,nickname,role</code>. Nickname and role are optional.</p>
-        <form id="import-form">
-          <textarea id="csv" rows="8" placeholder="2023-00001,Juan Dela Cruz,Juan&#10;2023-00002,Maria Santos,Mia"></textarea>
-          <p id="i-out" class="small" hidden></p>
-          <button class="btn" type="submit">Import</button>
-        </form>
-      </details>
-    </section>
-    <section class="card">
-      <h2>Admin accounts</h2>
-      <p class="muted">Admin accounts manage the site only and don’t have a wishlist. Officers who are also admins use their own separate member account for their wishlist.</p>
-      <div class="table-wrap">
-        <table class="members">
-          <thead><tr><th>Login ID</th><th>Name</th><th>Status</th><th></th></tr></thead>
-          <tbody id="admins"></tbody>
-        </table>
+      <p class="small muted">First time? Use the first-time admin password from the server’s .env file. You will make your own next.</p>
+    </main>
+  </div>
+
+  <!-- First-time admin password -->
+  <div id="view-setup" class="center-page" hidden>
+    <main class="card login-card">
+      <h1>Set your admin password</h1>
+      <p class="lead">Choose a strong password (at least 10 characters) you don’t use anywhere else.</p>
+      <form id="setup-form">
+        <label>New password <input id="s-pw1" type="password" minlength="10" autocomplete="new-password" required></label>
+        <label>Type it again <input id="s-pw2" type="password" minlength="10" autocomplete="new-password" required></label>
+        <p id="s-err" class="error" role="alert" hidden></p>
+        <button class="btn btn-primary btn-block" type="submit">Save password</button>
+      </form>
+    </main>
+  </div>
+
+  <!-- Admin panel -->
+  <div id="view-panel" hidden>
+    <header class="topbar">
+      <div class="topbar-inner">
+        <div>
+          <p class="eyebrow">Admin panel · <span id="admin-id"></span></p>
+          <h1>Year-End Draw admin</h1>
+        </div>
+        <div class="topbar-actions">
+          <a class="btn btn-ghost" href="/">View wishlists</a>
+          <button id="logout" class="btn btn-ghost" type="button">Log out</button>
+        </div>
       </div>
-      <h3>Change my admin password</h3>
-      <form id="pw-form" class="grid-2">
-        <label>Current password <input id="pw-cur" type="password" autocomplete="current-password" required></label>
-        <span></span>
-        <label>New password (at least 10 characters) <input id="pw-new1" type="password" autocomplete="new-password" minlength="10" required></label>
-        <label>Type it again <input id="pw-new2" type="password" autocomplete="new-password" minlength="10" required></label>
-        <p id="pw-err" class="error" role="alert" hidden></p>
-        <div><button class="btn btn-primary" type="submit">Change password</button></div>
-      </form>
-      <p class="small muted">Forgot the admin password? Someone with access to the server can run <code>npm run reset-account -- ADMIN</code>.</p>
-    </section>
-  </main>
+    </header>
+
+    <main class="container admin">
+      <section class="card">
+        <h2>Wishlist progress</h2>
+        <div class="stats" id="stats"></div>
+        <div id="progress-panel"></div>
+      </section>
+
+      <section class="card">
+        <h2>Members (<span id="member-count">0</span>)</h2>
+        <div class="table-wrap">
+          <table class="members">
+            <thead><tr><th>Name</th><th>Nickname</th><th>Student number</th><th>Logged in</th><th>Wishlist</th><th></th></tr></thead>
+            <tbody id="members"></tbody>
+          </table>
+        </div>
+      </section>
+
+      <section class="card">
+        <h2>Add members</h2>
+        <form id="add-form" class="grid-2">
+          <label>Student number (or a login ID like ADMIN2 for admins) <input id="a-sid" required></label>
+          <label>Full name <input id="a-name" maxlength="80" required></label>
+          <label>Nickname <input id="a-nick" maxlength="30" placeholder="Defaults to first name"></label>
+          <label>Account type
+            <select id="a-role"><option value="member">Officer / adviser (has a wishlist)</option><option value="admin">Admin account (manages only)</option></select>
+          </label>
+          <p id="a-err" class="error" role="alert" hidden></p>
+          <div><button class="btn btn-primary" type="submit">Add member</button></div>
+        </form>
+        <details class="import">
+          <summary>Add many at once (paste CSV)</summary>
+          <p class="small muted">One member per line: <code>studentId,name,nickname,role</code>. Nickname and role are optional.</p>
+          <form id="import-form">
+            <textarea id="csv" rows="8" placeholder="2023-00001,Juan Dela Cruz,Juan&#10;2023-00002,Maria Santos,Mia"></textarea>
+            <p id="i-out" class="small" hidden></p>
+            <button class="btn" type="submit">Import</button>
+          </form>
+        </details>
+      </section>
+
+      <section class="card">
+        <h2>Admin accounts</h2>
+        <p class="muted">Admin accounts manage the site only and don’t have a wishlist. They log in here at <code>/admin</code>, which isn’t linked from the main site.</p>
+        <div class="table-wrap">
+          <table class="members">
+            <thead><tr><th>Login ID</th><th>Name</th><th>Status</th><th></th></tr></thead>
+            <tbody id="admins"></tbody>
+          </table>
+        </div>
+        <h3>Change my admin password</h3>
+        <form id="pw-form" class="grid-2">
+          <label>Current password <input id="pw-cur" type="password" autocomplete="current-password" required></label>
+          <span></span>
+          <label>New password (at least 10 characters) <input id="pw-new1" type="password" autocomplete="new-password" minlength="10" required></label>
+          <label>Type it again <input id="pw-new2" type="password" autocomplete="new-password" minlength="10" required></label>
+          <p id="pw-err" class="error" role="alert" hidden></p>
+          <div><button class="btn btn-primary" type="submit">Change password</button></div>
+        </form>
+        <p class="small muted">Forgot the admin password? Someone with access to the server can run <code>npm run reset-account -- ADMIN</code>.</p>
+      </section>
+    </main>
+  </div>
 </body>
 </html>

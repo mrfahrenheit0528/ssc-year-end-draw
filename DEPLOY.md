@@ -44,7 +44,7 @@ sudo netfilter-persistent save
 
 You now have `ssc-yearend.duckdns.org` and `ssc-cspc.duckdns.org`. If you buy a real domain later, or the school gives you a `cspc.edu.ph` subdomain, just change the names in the Caddyfile below.
 
-> HTTPS is **required**: passwords travel over it, and browsers only allow the password-hashing features on secure (https) pages.
+> HTTPS is **required**: login cookies travel over it, and browsers only allow the admin password-hashing features on secure (https) pages.
 
 ## 4. Install Node.js and Caddy
 
@@ -70,7 +70,7 @@ sudo cp -r /tmp/ssc-year-end/. /opt/yearend/
 sudo chown -R yearend:yearend /opt/yearend
 cd /opt/yearend
 sudo -u yearend cp .env.example .env
-sudo -u yearend nano .env     # set DEFAULT_PASSWORD, and COOKIE_SECURE=1
+sudo -u yearend nano .env     # set DEFAULT_PASSWORD (first-time admin password), PARTY_AT, and COOKIE_SECURE=1
 sudo -u yearend npm run import -- members.csv
 ```
 
@@ -124,7 +124,7 @@ ssc-cspc.duckdns.org {
 sudo systemctl reload caddy
 ```
 
-Open `https://ssc-yearend.duckdns.org` and log in as `ADMIN` with the shared password, then choose the admin password.
+Open `https://ssc-yearend.duckdns.org/admin` and log in as `ADMIN` with the `DEFAULT_PASSWORD` from `.env`, then choose the admin password. Members just open `https://ssc-yearend.duckdns.org` and log in with their student number.
 
 ## Updating the app
 

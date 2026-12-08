@@ -1,50 +1,30 @@
-import {
-  $, h, api, toast, setBusy, showError, fmtDate, countdown, requireMember, logout, startSnow,
-} from './ui.js';
-import { deriveAuthKey, randomSalt } from './crypto-core.js';
-import { wishlistForm } from './wishlist-form.js';
+import { $, h, api, toast, fmtDate, countdown, getMe, startSnow } from './ui.js';
 
 startSnow();
 
-const state = await requireMember();
-const me = state.me;
-const S = state.settings;
+const [data, me] = await Promise.all([api('/wishlists'), getMe()]);
 
-$('#event-title').textContent = S.title;
-document.title = S.title;
-$('#party-date').textContent = fmtDate(S.partyAt);
-countdown($('#party-countdown'), S.partyAt, state.serverOffset);
-$('#logout').addEventListener('click', () => logout());
+$('#party-date').textContent = fmtDate(data.partyAt);
+countdown($('#party-countdown'), data.partyAt);
+
+// Top-right button: "Log in", or "My account" once logged in.
+const btn = $('#account-btn');
+if (me?.role === 'member') {
+  btn.textContent = `👤 ${me.nickname} · My account`;
+  btn.href = '/account';
+} else if (me?.role === 'admin') {
+  btn.textContent = 'Admin panel';
+  btn.href = '/admin';
+}
 
 // Your monito/monita is remembered only on this device, never sent to the server.
-const pinKey = `monito:${me.id}`;
-const getPin = () => Number(localStorage.getItem(pinKey)) || null;
-const setPin = (id) => (id ? localStorage.setItem(pinKey, String(id)) : localStorage.removeItem(pinKey));
+const PIN = 'monito';
+const getPin = () => Number(localStorage.getItem(PIN)) || null;
+const setPin = (id) => (id ? localStorage.setItem(PIN, String(id)) : localStorage.removeItem(PIN));
 
-let people = [];
-async function loadPeople() {
-  people = (await api('/wishlists')).people;
-}
-await loadPeople();
+const people = data.people;
+const myId = me?.role === 'member' ? me.id : null;
 
-// ---------- tabs ----------
-const renderers = { wishlists: renderWishlists, mine: renderMine, account: renderAccount };
-
-function route() {
-  const name = location.hash.slice(1);
-  const tab = renderers[name] ? name : 'wishlists';
-  for (const t of Object.keys(renderers)) $('#tab-' + t).hidden = t !== tab;
-  for (const a of document.querySelectorAll('.tabs a')) {
-    if (a.dataset.tab === tab) a.setAttribute('aria-current', 'page');
-    else a.removeAttribute('aria-current');
-  }
-  renderers[tab]($('#tab-' + tab));
-}
-addEventListener('hashchange', route);
-$('#loading').remove();
-route();
-
-// ---------- Everyone's wishlists ----------
 function wishBody(p) {
   return [
     p.done
@@ -54,15 +34,25 @@ function wishBody(p) {
   ];
 }
 
-function renderWishlists(el) {
-  const others = people.filter((p) => p.id !== me.id);
-  const ready = others.filter((p) => p.done).length;
+function render() {
+  const el = $('#main');
+  const others = people.filter((p) => p.id !== myId);
+  const ready = people.filter((p) => p.done).length;
+
   const search = h('input', {
     type: 'search', placeholder: 'Search by name or nickname…', 'aria-label': 'Search wishlists',
     autocomplete: 'off', class: 'search',
   });
   const grid = h('div', { class: 'wish-grid' });
   const empty = h('p', { class: 'card center muted', hidden: true }, 'No one matches that name.');
+
+  // Nudge a logged-in member who hasn't made a wishlist yet.
+  const nudge = myId && !me.wishlistDone
+    ? h('div', { class: 'card pin-card' },
+      h('h2', {}, `Hi ${me.nickname}! You don’t have a wishlist yet 🎁`),
+      h('p', {}, 'Help your Secret Santa pick the perfect gift.'),
+      h('a', { class: 'btn btn-primary', href: '/account' }, 'Make my wishlist'))
+    : null;
 
   const pinned = others.find((p) => p.id === getPin());
   let pinCard = null;
@@ -75,7 +65,7 @@ function renderWishlists(el) {
       toggle.textContent = body.hidden ? 'Show' : 'Hide';
     });
     const unpin = h('button', { class: 'btn btn-small btn-danger', type: 'button' }, 'Unpin');
-    unpin.addEventListener('click', () => { setPin(null); renderWishlists(el); });
+    unpin.addEventListener('click', () => { setPin(null); render(); });
     pinCard = h('div', { class: 'card pin-card' },
       h('div', { class: 'section-head' },
         h('h2', {}, '🎁 My monito/monita'),
@@ -92,7 +82,7 @@ function renderWishlists(el) {
     pin.addEventListener('click', () => {
       setPin(p.id);
       toast(`Saved ${p.nickname} as your monito/monita (on this device only).`, 'ok');
-      renderWishlists(el);
+      render();
       scrollTo({ top: 0, behavior: 'smooth' });
     });
     const card = h('article', { class: 'wish-card' + (p.done ? '' : ' wish-empty') },
@@ -113,18 +103,12 @@ function renderWishlists(el) {
     empty.hidden = shown > 0;
   });
 
-  const refresh = h('button', { class: 'btn btn-small', type: 'button' }, '↻ Refresh');
-  refresh.addEventListener('click', async () => {
-    setBusy(refresh, true, 'Loading…');
-    try { await loadPeople(); renderWishlists(el); } catch (e) { toast(e.message, 'error'); setBusy(refresh, false); }
-  });
-
   el.replaceChildren(...[
+    nudge,
     pinCard,
     h('div', { class: 'card' },
-      h('div', { class: 'section-head' }, h('h2', {}, 'Everyone’s wishlists'), refresh),
-      h('p', { class: 'muted' }, `Drew your monito/monita at the face-to-face draw? Find them here. ${ready} of ${others.length} have a wishlist so far.`),
-      S.budget ? h('p', { class: 'note' }, `Gift budget: ${S.budget}`) : null,
+      h('h2', {}, 'Everyone’s wishlists'),
+      h('p', { class: 'muted' }, `Drew your monito/monita at the face-to-face draw? Find them here. ${ready} of ${people.length} have a wishlist so far.`),
       search,
     ),
     empty,
@@ -132,68 +116,4 @@ function renderWishlists(el) {
   ].filter(Boolean));
 }
 
-// ---------- My wishlist ----------
-async function renderMine(el) {
-  const initial = await api('/wishlist');
-  el.replaceChildren(h('div', { class: 'card' }, ...[
-    h('h2', {}, 'My wishlist 📝'),
-    h('p', { class: 'muted' }, 'Every council member can see this, so don’t put anything private here.'),
-    S.budget ? h('p', { class: 'note' }, `Gift budget: ${S.budget}`) : null,
-    wishlistForm({
-      initial,
-      onSaved: async () => {
-        toast('Wishlist saved! 🎄', 'ok');
-        try { await loadPeople(); } catch { /* shows on next refresh */ }
-      },
-    }),
-  ].filter(Boolean)));
-}
-
-// ---------- Account ----------
-function renderAccount(el) {
-  const cur = h('input', { type: 'password', autocomplete: 'current-password', required: true });
-  const n1 = h('input', { type: 'password', autocomplete: 'new-password', minlength: '8', required: true });
-  const n2 = h('input', { type: 'password', autocomplete: 'new-password', minlength: '8', required: true });
-  const err = h('p', { class: 'error', role: 'alert', hidden: true });
-  const btn = h('button', { class: 'btn btn-primary', type: 'submit' }, 'Change password');
-
-  const form = h('form', {},
-    h('label', {}, 'Current password', cur),
-    h('label', {}, 'New password (at least 8 characters)', n1),
-    h('label', {}, 'Type the new password again', n2),
-    err, btn,
-  );
-  form.addEventListener('submit', async (ev) => {
-    ev.preventDefault();
-    showError(err, null);
-    if (n1.value.length < 8) return showError(err, new Error('New password must be at least 8 characters'));
-    if (n1.value !== n2.value) return showError(err, new Error('The new passwords do not match'));
-    setBusy(btn, true, 'Updating…');
-    try {
-      const fresh = (await api('/state')).me;
-      const currentAuthKey = await deriveAuthKey(cur.value, fresh.kdfSalt);
-      const newSalt = randomSalt();
-      const newAuthKey = await deriveAuthKey(n1.value, newSalt);
-      await api('/password', { method: 'POST', body: { currentAuthKey, newSalt, newAuthKey } });
-      form.reset();
-      toast('Password changed!', 'ok');
-    } catch (e) {
-      showError(err, e);
-    } finally {
-      setBusy(btn, false);
-    }
-  });
-
-  el.replaceChildren(
-    h('div', { class: 'card' },
-      h('h2', {}, 'My account'),
-      h('dl', { class: 'facts' },
-        h('dt', {}, 'Name'), h('dd', {}, me.name),
-        h('dt', {}, 'Nickname'), h('dd', {}, me.nickname),
-        h('dt', {}, 'Student ID'), h('dd', {}, me.studentId),
-      ),
-    ),
-    h('div', { class: 'card' }, h('h2', {}, 'Change password'), form,
-      h('p', { class: 'small muted' }, 'Forgot your password? Ask the admin to reset your account. Your wishlist stays.')),
-  );
-}
+render();

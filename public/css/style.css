@@ -316,3 +316,6 @@ table.members { width: 100%; border-collapse: collapse; font-size: .92rem; }
 .progress-label { margin: 0; }
 .table-wrap + h3 { margin-top: 1.8rem; }
 form + p.small { margin-top: 1rem; }
+.btn.btn-locked, .btn.btn-locked:hover {
+  background: #e4ddd2; border-color: #e4ddd2; color: #8b8178; box-shadow: none; cursor: not-allowed; opacity: 1;
+}

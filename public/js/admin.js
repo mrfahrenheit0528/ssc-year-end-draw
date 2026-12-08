@@ -53,14 +53,7 @@ function renderDraw() {
     if (!confirm(q)) return;
     setBusy(btn, true, 'Sealing the matches…');
     try {
-      let r;
-      try {
-        r = await api('/admin/draw', { method: 'POST', body: { redo } });
-      } catch (e) {
-        if (e.status !== 409 || !/not set up/.test(e.message)) throw e;
-        if (!confirm(e.message + '\n\nOpen the drawing period anyway without them?')) return;
-        r = await api('/admin/draw', { method: 'POST', body: { redo, force: true } });
-      }
+      const r = await api('/admin/draw', { method: 'POST', body: { redo } });
       toast(`The drawing period is open! ${r.drawn} members can now draw. 🎉`, 'ok');
       await load();
     } catch (e) {
@@ -70,22 +63,33 @@ function renderDraw() {
     }
   };
 
+  // Everyone must have set up their account before matches can be made.
+  const waitingNote = pending.length
+    ? h('p', { class: 'note' }, `Waiting for ${pending.length} member(s) to set up their account: `,
+      h('b', {}, pending.map((p) => p.nickname).join(', ')),
+      '. The drawing period can only start once everyone has set up. (If someone is no longer joining, remove them from the member list.)')
+    : null;
+  const lock = (btn) => {
+    if (!pending.length) return btn;
+    btn.disabled = true;
+    btn.classList.add('btn-locked');
+    btn.title = 'Everyone must set up their account first';
+    return btn;
+  };
+
   if (!s.drawOpen) {
-    const btn = h('button', { class: 'btn btn-primary', type: 'button' }, `Open the drawing period (${ready} ready)`);
+    const btn = lock(h('button', { class: 'btn btn-primary', type: 'button' },
+      pending.length ? `Open the drawing period (${ready} of ${data.users.length} ready)` : `Open the drawing period (${ready} ready)`));
     btn.addEventListener('click', () => start(btn, false));
     panel.replaceChildren(
-      h('p', {}, 'When you open the drawing period, everyone who has set up their account can press “Draw” on their own page to get their monito/monita. Nobody, including you, can see the matches.'),
-      pending.length
-        ? h('p', { class: 'note' }, `Still waiting for ${pending.length} member(s) to set up: `,
-          pending.map((p) => p.nickname).join(', '),
-          '. Members who set up after you open the drawing period won’t be included unless you restart it.')
-        : h('p', { class: 'note ok' }, 'Everyone has set up their account. ✅'),
+      h('p', {}, 'When you open the drawing period, everyone can press “Draw” on their own page to get their monito/monita. Nobody, including you, can see the matches.'),
+      waitingNote || h('p', { class: 'note ok' }, 'Everyone has set up their account. ✅'),
       btn,
     );
     return;
   }
 
-  const redo = h('button', { class: 'btn btn-danger', type: 'button' }, 'Restart the drawing period');
+  const redo = lock(h('button', { class: 'btn btn-danger', type: 'button' }, 'Restart the drawing period'));
   redo.addEventListener('click', () => start(redo, true));
   const close = h('button', { class: 'btn', type: 'button' }, 'Cancel the drawing period');
   close.addEventListener('click', async () => {
@@ -109,6 +113,7 @@ function renderDraw() {
     missing.length
       ? h('p', { class: 'note' }, `Not in the draw (set up late or were reset): ${missing.map((x) => x.nickname).join(', ')}. Restart the drawing period to include them.`)
       : null,
+    waitingNote,
     h('div', { class: 'row' }, redo, close),
   ].filter(Boolean));
 }

@@ -421,8 +421,8 @@ route('PUT', '/api/admin/settings', { auth: 'admin' }, ({ body }) => {
 route('POST', '/api/admin/draw', { auth: 'admin' }, async ({ body }) => {
   if (getSetting('draw_open') === '1' && body.redo !== true) fail(409, 'The drawing period is already open');
   const pending = db.prepare("SELECT COUNT(*) AS n FROM users WHERE status = 'new' AND role = 'member'").get().n;
-  if (pending > 0 && body.force !== true) {
-    fail(409, `${pending} member(s) have not set up their account yet. They will not be included.`);
+  if (pending > 0) {
+    fail(409, `${pending} member(s) have not set up their account yet. Everyone must set up first.`);
   }
   return { drawn: await runDraw() };
 });

@@ -11,7 +11,7 @@
 <body class="center-page">
   <canvas id="snow" aria-hidden="true"></canvas>
   <main class="card setup-card">
-    <ol class="steps" aria-label="Setup steps">
+    <ol class="steps" id="steps" aria-label="Setup steps">
       <li id="st-1">Password</li>
       <li id="st-2">Recovery code</li>
       <li id="st-3">Wishlist</li>
@@ -22,7 +22,7 @@
       <h1>Welcome, <span id="hello-name"></span>! 🎅</h1>
       <p class="lead">Make your own password. It also locks your mailbox: your letters can only be opened with it, so nobody else can read them, not even the admin.</p>
       <form id="pw-form">
-        <label>Nickname (shown when you sign a letter)
+        <label id="nickname-field">Nickname (shown when you sign a letter)
           <input id="nickname" maxlength="30" required>
         </label>
         <label>New password (at least 8 characters)

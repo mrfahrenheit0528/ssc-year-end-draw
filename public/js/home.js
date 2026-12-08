@@ -18,7 +18,6 @@ $('#event-title').textContent = S.title;
 document.title = S.title;
 $('#party-date').textContent = fmtDate(S.partyAt);
 countdown($('#party-countdown'), S.partyAt, state.serverOffset);
-if (me.role === 'admin') $('#admin-link').hidden = false;
 $('#logout').addEventListener('click', () => logout());
 
 // Load everything up-front, so the server sees the same requests from everyone

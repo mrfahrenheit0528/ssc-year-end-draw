@@ -1,4 +1,4 @@
-import { $, api, setBusy, showError, startSnow } from './ui.js';
+import { $, api, setBusy, showError, startSnow, homeFor } from './ui.js';
 import { deriveFromSecret, unwrapPrivate } from './crypto-core.js';
 import { saveKey, loadKey, clearKeys } from './keystore.js';
 
@@ -8,8 +8,8 @@ if (new URLSearchParams(location.search).has('locked')) $('#locked-note').hidden
 
 // Already logged in on this device? Go straight in.
 api('/state').then(async (s) => {
-  if (s.me.status === 'new') location.replace('/setup');
-  else if (await loadKey(s.me.id)) location.replace(s.me.wishlistDone ? '/home' : '/setup#wishlist');
+  if (s.me.status === 'new' || s.me.role === 'admin') location.replace(homeFor(s.me));
+  else if (await loadKey(s.me.id)) location.replace(homeFor(s.me));
 }).catch(() => {});
 
 $('#login-form').addEventListener('submit', async (ev) => {
@@ -31,10 +31,9 @@ $('#login-form').addEventListener('submit', async (ev) => {
     setBusy(btn, false); setBusy(btn, true, 'Unlocking your mailbox…');
     const { authKey, wrapKey } = await deriveFromSecret(password, pre.salt);
     const { me } = await api('/login', { method: 'POST', body: { studentId, authKey } });
-    const priv = await unwrapPrivate(me.wrappedPriv, wrapKey);
     await clearKeys();
-    await saveKey(me.id, priv);
-    location.replace(me.wishlistDone ? '/home' : '/setup#wishlist');
+    if (me.role !== 'admin') await saveKey(me.id, await unwrapPrivate(me.wrappedPriv, wrapKey));
+    location.replace(homeFor(me));
   } catch (e) {
     showError(err, e);
     setBusy(btn, false);

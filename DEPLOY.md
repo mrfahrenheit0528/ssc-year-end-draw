@@ -124,7 +124,7 @@ ssc-cspc.duckdns.org {
 sudo systemctl reload caddy
 ```
 
-Open `https://ssc-yearend.duckdns.org` and log in with your own admin student ID and the shared password.
+Open `https://ssc-yearend.duckdns.org` and log in as `ADMIN` with the shared password, then choose the admin password.
 
 ## Updating the app
 

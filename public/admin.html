@@ -13,11 +13,11 @@
   <header class="topbar">
     <div class="topbar-inner">
       <div>
-        <p class="eyebrow">Admin panel</p>
+        <p class="eyebrow">Admin panel · <span id="admin-id"></span></p>
         <h1>Year-End Draw control room</h1>
       </div>
       <div class="topbar-actions">
-        <a class="btn btn-ghost" href="/home">Back to my page</a>
+        <button id="logout" class="btn btn-ghost" type="button">Log out</button>
       </div>
     </div>
   </header>
@@ -61,11 +61,11 @@
     <section class="card">
       <h2>Add members</h2>
       <form id="add-form" class="grid-2">
-        <label>Student ID <input id="a-sid" required></label>
+        <label>Student ID (or a login ID like ADMIN2 for admins) <input id="a-sid" required></label>
         <label>Full name <input id="a-name" maxlength="80" required></label>
         <label>Nickname <input id="a-nick" maxlength="30" placeholder="Defaults to first name"></label>
-        <label>Role
-          <select id="a-role"><option value="member">Member</option><option value="admin">Admin</option></select>
+        <label>Account type
+          <select id="a-role"><option value="member">Officer / adviser (joins the draw)</option><option value="admin">Admin account (manages only)</option></select>
         </label>
         <p id="a-err" class="error" role="alert" hidden></p>
         <div><button class="btn btn-primary" type="submit">Add member</button></div>
@@ -79,6 +79,26 @@
           <button class="btn" type="submit">Import</button>
         </form>
       </details>
+    </section>
+    <section class="card">
+      <h2>Admin accounts</h2>
+      <p class="muted">Admin accounts manage the event only. They don’t join the draw, don’t have a wishlist, and can’t send or receive letters. Officers who are also admins use their own separate member account for that.</p>
+      <div class="table-wrap">
+        <table class="members">
+          <thead><tr><th>Login ID</th><th>Name</th><th>Status</th><th></th></tr></thead>
+          <tbody id="admins"></tbody>
+        </table>
+      </div>
+      <h3>Change my admin password</h3>
+      <form id="pw-form" class="grid-2">
+        <label>Current password <input id="pw-cur" type="password" autocomplete="current-password" required></label>
+        <span></span>
+        <label>New password (at least 10 characters) <input id="pw-new1" type="password" autocomplete="new-password" minlength="10" required></label>
+        <label>Type it again <input id="pw-new2" type="password" autocomplete="new-password" minlength="10" required></label>
+        <p id="pw-err" class="error" role="alert" hidden></p>
+        <div><button class="btn btn-primary" type="submit">Change password</button></div>
+      </form>
+      <p class="small muted">Forgot the admin password? Someone with access to the server can run <code>npm run reset-account -- ADMIN</code>.</p>
     </section>
   </main>
 </body>

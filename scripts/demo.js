@@ -28,7 +28,7 @@ for (let i = 0; i < 50; i++) {
 }
 
 const MEMBERS = [
-  ['ADMIN-001', 'Juan Dela Cruz', 'Juan', 'admin', ADMIN_PW],
+  ['2026-0001', 'Juan Dela Cruz', 'Juan', '', MEMBER_PW],
   ['2026-0002', 'Maria Santos', 'Mia', '', MEMBER_PW],
   ['2026-0003', 'Carlo Reyes', 'Carlo', '', MEMBER_PW],
   ['2026-0004', 'Andrea Villanueva', 'Andi', '', MEMBER_PW],
@@ -65,6 +65,18 @@ async function seed() {
   const ins = db.prepare('INSERT OR IGNORE INTO users (student_id, name, nickname, role) VALUES (?, ?, ?, ?)');
   for (const [sid, name, nick, role] of MEMBERS) ins.run(sid, name, nick, role || 'member');
   db.close();
+  function db2Insert() {
+    const d = new DatabaseSync(DB);
+    d.prepare("INSERT OR IGNORE INTO users (student_id, name, nickname, role) VALUES ('ADMIN', 'SSC Admin', 'Admin', 'admin')").run();
+    d.close();
+  }
+
+  // The separate admin account (manages only, not in the draw).
+  db2Insert();
+  let { cookie: adminCookie } = await call(null, '/api/login', { studentId: 'ADMIN', password: SHARED });
+  const adminSalt = C.randomSalt();
+  const ak = await C.deriveFromSecret(ADMIN_PW, adminSalt);
+  await call(adminCookie, '/api/setup-admin', { salt: adminSalt, authKey: ak.authKey });
 
   const accounts = [];
   for (const [i, [sid, , nick, , pw]] of MEMBERS.entries()) {
@@ -85,15 +97,15 @@ async function seed() {
     accounts.push({ id: data.me.id, nick, key: kp.privateKey, cookie });
   }
 
-  const admin = accounts[0];
-  await call(admin.cookie, '/api/admin/settings', {
+  await call(adminCookie, '/api/admin/settings', {
     title: 'SSC Year-End Draw 2026', budget: '₱300 – ₱500',
     partyAt: '2026-12-19T18:00:00+08:00', unlockAt: '2026-12-19T18:00:00+08:00',
   }, 'PUT');
 
-  const { data: dir } = await call(admin.cookie, '/api/directory');
+  const juan = accounts[0];
+  const { data: dir } = await call(juan.cookie, '/api/directory');
   const pub = new Map(dir.people.map((p) => [p.id, p.pubKey]));
-  const { data: sk } = await call(admin.cookie, '/api/send-key');
+  const { data: sk } = await call(juan.cookie, '/api/send-key');
   const send = async (from, to, text, { sign = false, sealed = false } = {}) => {
     const sentAt = Date.now() - Math.floor(Math.random() * 36e5 * 20);
     const payload = { v: 1, text, sentAt };
@@ -107,12 +119,12 @@ async function seed() {
     });
   };
   const [, mia, carlo, andi, migs, pat] = accounts;
-  await send(mia, admin, 'Thank you for leading us this year, Pres! The intramurals were a success because of you. Merry Christmas! 🎄', { sign: true });
-  await send(carlo, admin, 'Your jokes during our late-night meetings kept us all sane. Thank you!');
-  await send(andi, admin, 'I really admire how calm you stay when everything is chaotic. Keep shining ✨');
-  await send(migs, admin, 'Open this at the party… I have a confession 😳', { sealed: true });
-  await send(pat, admin, 'See you on the 19th! Wear something red 🎅', { sealed: true });
-  await send(admin, mia, 'You are the best secretary we could ask for. Salamat, Mia!', { sign: true });
+  await send(mia, juan, 'Thank you for leading us this year, Pres! The intramurals were a success because of you. Merry Christmas! 🎄', { sign: true });
+  await send(carlo, juan, 'Your jokes during our late-night meetings kept us all sane. Thank you!');
+  await send(andi, juan, 'I really admire how calm you stay when everything is chaotic. Keep shining ✨');
+  await send(migs, juan, 'Open this at the party… I have a confession 😳', { sealed: true });
+  await send(pat, juan, 'See you on the 19th! Wear something red 🎅', { sealed: true });
+  await send(juan, mia, 'You are the best secretary we could ask for. Salamat, Mia!', { sign: true });
 }
 
 if (fresh) {
@@ -127,7 +139,7 @@ if (fresh) {
 console.log(`
   Demo running at ${BASE}  (press Ctrl+C to stop)
 
-  Admin:            ADMIN-001  /  ${ADMIN_PW}
-  Any member:       2026-0002 … 2026-0007  /  ${MEMBER_PW}
+  Admin account:    ADMIN  /  ${ADMIN_PW}
+  Officers:         2026-0001 … 2026-0007  /  ${MEMBER_PW}   (2026-0001 Juan has sample letters)
   First-time login: 2026-0008  /  ${SHARED}   (shared password, try the setup flow)
 `);

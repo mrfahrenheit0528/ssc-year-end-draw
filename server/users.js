@@ -1,5 +1,5 @@
 // Shared helpers for validation and adding members (used by the server and scripts).
-import { db } from './db.js';
+import { db, transaction } from './db.js';
 
 export class HttpError extends Error {
   constructor(status, message) { super(message); this.status = status; }
@@ -52,6 +52,19 @@ export function addUser({ studentId: sid, name, nickname, role }) {
     if (String(e.message).includes('UNIQUE')) fail(409, `Student ID ${id} already exists`);
     throw e;
   }
+}
+
+// Back to "first login" state. Letters and draw result were locked to the old key
+// and could never be opened again, so they are deleted.
+export function resetUser(id) {
+  transaction(() => {
+    db.prepare(`UPDATE users SET status = 'new', kdf_salt = NULL, auth_hash = NULL, pub_key = NULL,
+                wrapped_priv = NULL, rec_salt = NULL, rec_auth_hash = NULL, rec_wrapped_priv = NULL
+                WHERE id = ?`).run(id);
+    db.prepare('DELETE FROM messages WHERE recipient_id = ?').run(id);
+    db.prepare('DELETE FROM assignments WHERE user_id = ?').run(id);
+    db.prepare('DELETE FROM sessions WHERE user_id = ?').run(id);
+  });
 }
 
 // Rows: studentId, name, nickname, role  (a header row is skipped)

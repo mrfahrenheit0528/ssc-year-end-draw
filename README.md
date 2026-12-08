@@ -13,6 +13,7 @@ The Supreme Student Council's year-end gift exchange (bunutan / Secret Santa) si
   - The sender can choose to sign with their nickname (`— Nickname ✓`). The signature is verified, so nobody can sign as someone else.
   - Letters can open right away or be **sealed until party time** (default Dec 19, 6:00 PM).
 - **Recovery code** for forgotten passwords, plus password change.
+- **Separate admin accounts** that manage the event but don't take part in it.
 - **Admin panel.** Add or import members, set the party date and budget, open, restart or cancel the drawing period, and track who has set up, made a wishlist and drawn.
 - Christmas theme with falling snow. Works on phones.
 - **No third-party packages.** It uses only Node.js built-ins, which leaves less code that could be compromised.
@@ -28,7 +29,11 @@ npm run import -- members.csv
 npm start                     # open http://127.0.0.1:3000
 ```
 
-`members.csv` columns: `studentId,name,nickname,role`. Put `admin` in the role column for yourself. Members can also be added later from the admin panel.
+`members.csv` columns: `studentId,name,nickname,role`. Leave role blank for officers and advisers.
+
+**Admin accounts are separate from officer accounts.** Add one row like `ADMIN,SSC Admin,Admin,admin`. The admin logs in with the ID `ADMIN`, manages the event, and does *not* join the draw or get letters. If you're an officer too, you also have your normal member row. Forgot the admin password? On the server, run `npm run reset-account -- ADMIN`.
+
+To preview with sample data: `npm run demo`.
 
 To deploy on the Oracle Cloud server, see **[DEPLOY.md](DEPLOY.md)**.
 

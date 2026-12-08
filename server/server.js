@@ -15,7 +15,7 @@ import crypto from 'node:crypto';
 import { fileURLToPath } from 'node:url';
 import { db, getSetting, setSetting, transaction } from './db.js';
 import { sealTo, importPublic } from '../public/js/crypto-core.js';
-import { HttpError, fail, text, studentId, addUser, importCsv } from './users.js';
+import { HttpError, fail, text, studentId, addUser, importCsv, resetUser } from './users.js';
 
 const ROOT = path.resolve(path.dirname(fileURLToPath(import.meta.url)), '..', 'public');
 const PORT = Number(process.env.PORT || 3000);
@@ -160,7 +160,7 @@ function shuffle(arr) {
 
 async function runDraw() {
   const people = db.prepare(
-    "SELECT id, pub_key FROM users WHERE status = 'active' AND pub_key IS NOT NULL").all();
+    "SELECT id, pub_key FROM users WHERE role = 'member' AND status = 'active' AND pub_key IS NOT NULL").all();
   if (people.length < 3) fail(400, 'At least 3 members must finish setting up before the draw');
 
   // One big random circle: everyone gives to the next person.
@@ -224,6 +224,7 @@ route('POST', '/api/logout', {}, ({ req, res }) => {
 
 // --- first-time setup (only for accounts still on the shared password) ---
 route('POST', '/api/setup', { auth: 'new' }, async ({ user, body }) => {
+  if (user.role !== 'member') fail(400, 'Admin accounts use the admin setup');
   const nickname = text(body.nickname, { max: 30, min: 1, name: 'Nickname' });
   const salt = token(body.salt, B64, 64, 'salt');
   const authKey = token(body.authKey, B64, 64, 'key');
@@ -241,13 +242,23 @@ route('POST', '/api/setup', { auth: 'new' }, async ({ user, body }) => {
   return { me: meView(db.prepare('SELECT * FROM users WHERE id = ?').get(user.id)) };
 });
 
+// Admin accounts are not participants: no keys, no wishlist, no recovery code.
+route('POST', '/api/setup-admin', { auth: 'new' }, ({ user, body }) => {
+  if (user.role !== 'admin') fail(403, 'Admins only');
+  const salt = token(body.salt, B64, 64, 'salt');
+  const authKey = token(body.authKey, B64, 64, 'key');
+  db.prepare(`UPDATE users SET kdf_salt = ?, auth_hash = ?, status = 'active' WHERE id = ? AND status = 'new'`)
+    .run(salt, hashSecret(authKey), user.id);
+  return { me: meView(db.prepare('SELECT * FROM users WHERE id = ?').get(user.id)) };
+});
+
 // --- password change & recovery ---
 route('POST', '/api/password', { auth: 'active' }, ({ user, body, res }) => {
   if (!loginLimit(user.student_id)) fail(429, 'Too many attempts. Please wait 15 minutes.');
   if (!verifySecret(String(body.currentAuthKey ?? ''), user.auth_hash)) fail(401, 'Current password is wrong');
   const salt = token(body.newSalt, B64, 64, 'salt');
   const authKey = token(body.newAuthKey, B64, 64, 'key');
-  const wrapped = token(body.newWrappedPriv, WRAPPED, 400, 'key');
+  const wrapped = user.role === 'admin' ? null : token(body.newWrappedPriv, WRAPPED, 400, 'key');
   db.prepare('UPDATE users SET kdf_salt = ?, auth_hash = ?, wrapped_priv = ? WHERE id = ?')
     .run(salt, hashSecret(authKey), wrapped, user.id);
   db.prepare('DELETE FROM sessions WHERE user_id = ?').run(user.id);
@@ -257,14 +268,14 @@ route('POST', '/api/password', { auth: 'active' }, ({ user, body, res }) => {
 
 route('POST', '/api/recover/start', {}, ({ body }) => {
   const sid = studentId(body.studentId);
-  const u = db.prepare("SELECT rec_salt FROM users WHERE student_id = ? AND status = 'active'").get(sid);
+  const u = db.prepare("SELECT rec_salt FROM users WHERE student_id = ? AND status = 'active' AND role = 'member'").get(sid);
   return { recSalt: u?.rec_salt || fakeSalt('rec', sid) };
 });
 
 function checkRecovery(body) {
   const sid = studentId(body.studentId);
   if (!loginLimit('rec:' + sid)) fail(429, 'Too many attempts. Please wait 15 minutes.');
-  const u = db.prepare("SELECT * FROM users WHERE student_id = ? AND status = 'active'").get(sid);
+  const u = db.prepare("SELECT * FROM users WHERE student_id = ? AND status = 'active' AND role = 'member'").get(sid);
   if (!u || !verifySecret(String(body.recAuthKey ?? ''), u.rec_auth_hash)) {
     fail(401, 'Wrong student ID or recovery code');
   }
@@ -290,21 +301,21 @@ route('GET', '/api/state', { auth: 'any' }, ({ user }) => ({
   me: meView(user), settings: publicSettings(), serverNow: Date.now(),
 }));
 
-route('GET', '/api/directory', { auth: 'active' }, () => ({
+route('GET', '/api/directory', { auth: 'member' }, () => ({
   people: db.prepare(`SELECT id, name, nickname, pub_key AS pubKey FROM users
-                      WHERE status = 'active' ORDER BY nickname COLLATE NOCASE`).all(),
+                      WHERE status = 'active' AND role = 'member' ORDER BY nickname COLLATE NOCASE`).all(),
 }));
 
 // Everyone receives every wishlist, so the server cannot tell
 // whose wishlist you were interested in (that would leak your match).
-route('GET', '/api/wishlists', { auth: 'active' }, () => ({
-  wishlists: db.prepare('SELECT id, wishlist FROM users WHERE wishlist_done = 1').all()
+route('GET', '/api/wishlists', { auth: 'member' }, () => ({
+  wishlists: db.prepare("SELECT id, wishlist FROM users WHERE wishlist_done = 1 AND role = 'member'").all()
     .map((r) => ({ id: r.id, ...parseWishlist(r.wishlist) })),
 }));
 
-route('GET', '/api/wishlist', { auth: 'active' }, ({ user }) => parseWishlist(user.wishlist));
+route('GET', '/api/wishlist', { auth: 'member' }, ({ user }) => parseWishlist(user.wishlist));
 
-route('PUT', '/api/wishlist', { auth: 'active' }, ({ user, body }) => {
+route('PUT', '/api/wishlist', { auth: 'member' }, ({ user, body }) => {
   if (!Array.isArray(body.items)) fail(400, 'Missing items');
   const items = body.items.map((s) => (typeof s === 'string' ? s.trim() : '')).filter(Boolean);
   if (items.length < 1 || items.length > 5) fail(400, 'Add 1 to 5 wishlist items');
@@ -323,18 +334,18 @@ function assignmentView(userId) {
   return { inDraw: true, drawn: !!a.drawn, giving: a.drawn ? a.giving_blob : null, santa: a.santa_blob };
 }
 
-route('GET', '/api/assignment', { auth: 'active' }, ({ user }) => assignmentView(user.id));
+route('GET', '/api/assignment', { auth: 'member' }, ({ user }) => assignmentView(user.id));
 
-route('POST', '/api/draw', { auth: 'active' }, ({ user }) => {
+route('POST', '/api/draw', { auth: 'member' }, ({ user }) => {
   if (getSetting('draw_open') !== '1') fail(409, 'The drawing period has not started yet');
   const r = db.prepare('UPDATE assignments SET drawn = 1 WHERE user_id = ?').run(user.id);
   if (!r.changes) fail(409, 'You are not part of this draw. Please message the admin.');
   return assignmentView(user.id);
 });
 
-route('GET', '/api/send-key', { auth: 'active' }, () => ({ key: getSetting('send_key') }));
+route('GET', '/api/send-key', { auth: 'member' }, () => ({ key: getSetting('send_key') }));
 
-route('GET', '/api/inbox', { auth: 'active' }, ({ user }) => {
+route('GET', '/api/inbox', { auth: 'member' }, ({ user }) => {
   const unlocked = isUnlocked();
   const letters = db.prepare(
     'SELECT id, sealed, payload FROM messages WHERE recipient_id = ? AND (sealed = 0 OR ?)')
@@ -350,7 +361,7 @@ route('POST', '/anon/send', { anonymous: true }, ({ body }) => {
   if (typeof body.key !== 'string' || !safeEqual(body.key, getSetting('send_key'))) fail(403, 'Please log in again');
   const to = Number(body.to);
   const recipient = Number.isInteger(to) &&
-    db.prepare("SELECT id FROM users WHERE id = ? AND status = 'active'").get(to);
+    db.prepare("SELECT id FROM users WHERE id = ? AND status = 'active' AND role = 'member'").get(to);
   if (!recipient) fail(400, 'Unknown recipient');
   const payload = token(body.payload, SEALED, 12000, 'letter');
   const count = db.prepare('SELECT COUNT(*) AS n FROM messages WHERE recipient_id = ?').get(to).n;
@@ -383,16 +394,7 @@ route('POST', '/api/admin/import', { auth: 'admin' }, ({ body }) =>
   importCsv(text(body.csv, { max: 50000, min: 1, name: 'CSV' })));
 
 route('POST', '/api/admin/user-reset', { auth: 'admin' }, ({ body }) => {
-  const id = Number(body.id);
-  transaction(() => {
-    db.prepare(`UPDATE users SET status = 'new', kdf_salt = NULL, auth_hash = NULL, pub_key = NULL,
-                wrapped_priv = NULL, rec_salt = NULL, rec_auth_hash = NULL, rec_wrapped_priv = NULL
-                WHERE id = ?`).run(id);
-    // Old letters and draw result were locked to the old key and can never be opened again.
-    db.prepare('DELETE FROM messages WHERE recipient_id = ?').run(id);
-    db.prepare('DELETE FROM assignments WHERE user_id = ?').run(id);
-    db.prepare('DELETE FROM sessions WHERE user_id = ?').run(id);
-  });
+  resetUser(Number(body.id));
   return { ok: true };
 });
 
@@ -418,7 +420,7 @@ route('PUT', '/api/admin/settings', { auth: 'admin' }, ({ body }) => {
 
 route('POST', '/api/admin/draw', { auth: 'admin' }, async ({ body }) => {
   if (getSetting('draw_open') === '1' && body.redo !== true) fail(409, 'The drawing period is already open');
-  const pending = db.prepare("SELECT COUNT(*) AS n FROM users WHERE status = 'new'").get().n;
+  const pending = db.prepare("SELECT COUNT(*) AS n FROM users WHERE status = 'new' AND role = 'member'").get().n;
   if (pending > 0 && body.force !== true) {
     fail(409, `${pending} member(s) have not set up their account yet. They will not be included.`);
   }
@@ -482,7 +484,8 @@ const server = http.createServer(async (req, res) => {
     if (!r.anonymous && r.auth) {
       const user = currentUser(req);
       if (!user) fail(401, 'Please log in');
-      if (r.auth === 'active' && user.status !== 'active') fail(403, 'Please finish setting up your account');
+      if ((r.auth === 'active' || r.auth === 'member') && user.status !== 'active') fail(403, 'Please finish setting up your account');
+      if (r.auth === 'member' && user.role !== 'member') fail(403, 'Admin accounts don’t take part in the draw');
       if (r.auth === 'new' && user.status !== 'new') fail(409, 'Your account is already set up');
       if (r.auth === 'admin' && (user.role !== 'admin' || user.status !== 'active')) fail(403, 'Admins only');
       ctx.user = user;

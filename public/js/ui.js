@@ -123,10 +123,32 @@ export async function requireUnlocked() {
     throw e;
   }
   if (state.me.status !== 'active') { location.replace('/setup'); throw new Error('setup'); }
+  if (state.me.role === 'admin') { location.replace('/admin'); throw new Error('admin'); }
   const key = await loadKey(state.me.id);
   if (!key) { await logout('/?locked=1'); throw new Error('locked'); }
   state.serverOffset = state.serverNow - Date.now();
   return { state, key };
+}
+
+// Admin pages: logged in as an admin account (no letter keys needed).
+export async function requireAdmin() {
+  let state;
+  try {
+    state = await api('/state');
+  } catch (e) {
+    if (e.status === 401) location.replace('/');
+    throw e;
+  }
+  if (state.me.status !== 'active') { location.replace('/setup'); throw new Error('setup'); }
+  if (state.me.role !== 'admin') { location.replace('/home'); throw new Error('member'); }
+  return state;
+}
+
+// Where to go after logging in.
+export function homeFor(me) {
+  if (me.status !== 'active') return '/setup';
+  if (me.role === 'admin') return '/admin';
+  return me.wishlistDone ? '/home' : '/setup#wishlist';
 }
 
 export async function logout(to = '/') {

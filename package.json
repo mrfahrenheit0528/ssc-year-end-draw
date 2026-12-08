@@ -8,6 +8,7 @@
   "scripts": {
     "start": "node --env-file-if-exists=.env --disable-warning=ExperimentalWarning server/server.js",
     "demo": "node --disable-warning=ExperimentalWarning scripts/demo.js",
-    "import": "node --env-file-if-exists=.env --disable-warning=ExperimentalWarning scripts/import-users.js"
+    "import": "node --env-file-if-exists=.env --disable-warning=ExperimentalWarning scripts/import-users.js",
+    "reset-account": "node --env-file-if-exists=.env --disable-warning=ExperimentalWarning scripts/reset-account.js"
   }
 }

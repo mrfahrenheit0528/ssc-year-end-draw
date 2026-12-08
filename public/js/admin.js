@@ -1,10 +1,12 @@
-import { $, h, api, toast, setBusy, showError, fmtDate, requireUnlocked, startSnow } from './ui.js';
+import { $, h, api, toast, setBusy, showError, fmtDate, requireAdmin, logout, startSnow } from './ui.js';
+import { deriveFromSecret, randomSalt } from './crypto-core.js';
 
 startSnow();
 
-const { state } = await requireUnlocked();
-if (state.me.role !== 'admin') location.replace('/home');
+const state = await requireAdmin();
 const me = state.me;
+$('#logout').addEventListener('click', () => logout());
+$('#admin-id').textContent = me.studentId;
 
 // Philippine time has no daylight saving: always UTC+8.
 const toLocalInput = (iso) => new Date(Date.parse(iso) + 8 * 3600e3).toISOString().slice(0, 16);
@@ -14,9 +16,12 @@ let data;
 
 async function load() {
   data = await api('/admin/overview');
+  data.admins = data.users.filter((u) => u.role === 'admin');
+  data.users = data.users.filter((u) => u.role !== 'admin'); // participants only
   renderStats();
   renderDraw();
   renderMembers();
+  renderAdmins();
   renderSettings();
 }
 
@@ -131,7 +136,7 @@ function renderMembers() {
       load();
     });
     return h('tr', {},
-      h('td', {}, u.name, u.role === 'admin' ? h('span', { class: 'tag' }, 'admin') : null),
+      h('td', {}, u.name),
       h('td', {}, u.nickname),
       h('td', {}, u.studentId),
       h('td', {}, u.status === 'active' ? '✅ Set up' : '⏳ Waiting'),
@@ -141,6 +146,56 @@ function renderMembers() {
     );
   }));
 }
+
+function renderAdmins() {
+  $('#admins').replaceChildren(...data.admins.map((u) => {
+    const self = u.id === me.id;
+    const reset = h('button', { class: 'btn btn-small', type: 'button', disabled: self }, 'Reset password');
+    reset.addEventListener('click', async () => {
+      if (!confirm(`Reset the admin account ${u.studentId}? It will use the shared password again until a new one is set.`)) return;
+      await api('/admin/user-reset', { method: 'POST', body: { id: u.id } });
+      toast(`${u.studentId} was reset`);
+      load();
+    });
+    const del = h('button', { class: 'btn btn-small btn-danger', type: 'button', disabled: self }, 'Remove');
+    del.addEventListener('click', async () => {
+      if (!confirm(`Remove the admin account ${u.studentId}?`)) return;
+      await api('/admin/user-delete', { method: 'POST', body: { id: u.id } });
+      toast(`${u.studentId} was removed`);
+      load();
+    });
+    return h('tr', {},
+      h('td', {}, u.studentId, self ? h('span', { class: 'tag' }, 'you') : null),
+      h('td', {}, u.name),
+      h('td', {}, u.status === 'active' ? '✅ Set up' : '⏳ Waiting'),
+      h('td', { class: 'actions' }, reset, del),
+    );
+  }));
+}
+
+$('#pw-form').addEventListener('submit', async (ev) => {
+  ev.preventDefault();
+  const err = $('#pw-err');
+  showError(err, null);
+  const [cur, n1, n2] = ['#pw-cur', '#pw-new1', '#pw-new2'].map((s) => $(s).value);
+  if (n1.length < 10) return showError(err, new Error('Admin password must be at least 10 characters'));
+  if (n1 !== n2) return showError(err, new Error('The new passwords do not match'));
+  const btn = ev.submitter || ev.target.querySelector('[type=submit]');
+  setBusy(btn, true, 'Updating…');
+  try {
+    const fresh = (await api('/state')).me;
+    const old = await deriveFromSecret(cur, fresh.kdfSalt);
+    const salt = randomSalt();
+    const next = await deriveFromSecret(n1, salt);
+    await api('/password', { method: 'POST', body: { currentAuthKey: old.authKey, newSalt: salt, newAuthKey: next.authKey } });
+    ev.target.reset();
+    toast('Admin password changed', 'ok');
+  } catch (e) {
+    showError(err, e);
+  } finally {
+    setBusy(btn, false);
+  }
+});
 
 function renderSettings() {
   const s = data.settings;

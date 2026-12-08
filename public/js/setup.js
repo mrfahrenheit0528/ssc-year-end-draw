@@ -37,8 +37,18 @@ function showWishlist() {
   });
 }
 
+const isAdmin = state?.me.role === 'admin';
+
 if (state) {
-  if (state.me.status === 'active') {
+  if (isAdmin && state.me.status === 'active') {
+    location.replace('/admin');
+  } else if (isAdmin) {
+    show(1);
+    $('#steps').hidden = true;
+    $('#nickname-field').remove();
+    $('#hello-name').textContent = 'Admin';
+    $('#step-password .lead').textContent = 'This is an admin account. It manages the event but doesn’t join the draw or receive letters. Choose a strong password you don’t use anywhere else.';
+  } else if (state.me.status === 'active') {
     if (state.me.wishlistDone && location.hash !== '#wishlist') location.replace('/home');
     else showWishlist();
   } else {
@@ -53,11 +63,18 @@ $('#pw-form').addEventListener('submit', async (ev) => {
   const err = $('#pw-err');
   showError(err, null);
   const pw1 = $('#pw1').value, pw2 = $('#pw2').value;
-  if (pw1.length < 8) return showError(err, new Error('Password must be at least 8 characters'));
+  if (pw1.length < (isAdmin ? 10 : 8)) return showError(err, new Error(`Password must be at least ${isAdmin ? 10 : 8} characters`));
   if (pw1 !== pw2) return showError(err, new Error('The two passwords do not match'));
   const btn = ev.submitter || ev.target.querySelector('[type=submit]');
-  setBusy(btn, true, 'Creating your keys…');
+  setBusy(btn, true, isAdmin ? 'Saving…' : 'Creating your keys…');
   try {
+    if (isAdmin) {
+      const salt = randomSalt();
+      const { authKey } = await deriveFromSecret(pw1, salt);
+      await api('/setup-admin', { method: 'POST', body: { salt, authKey } });
+      location.replace('/admin');
+      return;
+    }
     // 1. Your personal key pair. The private half never leaves this browser unencrypted.
     const { publicKey, privateKey } = await generateKeyPair();
     // 2. Lock the private key with your password…

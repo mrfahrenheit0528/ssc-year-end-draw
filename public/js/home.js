@@ -1,4 +1,4 @@
-import { $, h, api, toast, fmtDate, countdown, getMe, confirmLogout, startSnow, icon, brand, signInUrl } from './ui.js';
+import { $, h, api, toast, fmtDate, countdown, getMe, confirmLogout, startSnow, icon, brand } from './ui.js';
 import { startMusic } from './music.js';
 import { renderTile, renderEnvelope } from './cardview.js';
 import { DEFAULT_DESIGN } from './designs.js';
@@ -35,7 +35,7 @@ $('#fan').replaceChildren(...samples.map((p) => renderTile(p, { skeleton: true }
 const cta = $('#cta');
 cta.append(h('a', { class: 'btn-festive', href: admin ? '/admin' : '/decorate' },
   h('span', { class: 'btn-festive-label' }, admin ? 'Admin Panel' : member?.cardDone ? 'Edit my wishlist' : 'Write my wishlist', icon('arrowRight'))));
-if (!member && !admin) cta.append(h('a', { class: 'cta-link', href: signInUrl('/') }, 'Already wrote yours? Sign in'));
+if (!member && !admin) cta.append(h('a', { class: 'cta-link', href: '/signin' }, 'Already wrote yours? Sign in'));
 
 // ---------- scrolling: the heading stays put and fades; the button fades near the top ----------
 {
@@ -286,22 +286,3 @@ if (new URLSearchParams(location.search).has('saved')) {
   toast('Your card is saved! Everyone can see it now.', 'ok');
 }
 
-// ---------- sign-in problems (sent back here by the server) ----------
-const reason = new URLSearchParams(location.search).get('signin_error');
-if (reason) {
-  history.replaceState(null, '', '/');
-  const text = {
-    notlisted: 'That Google account isn’t on the SSC officer list. Sign in with your @my.cspc.edu.ph account. If it still doesn’t work, message the admin.',
-    domain: 'Please use your CSPC Google account (@my.cspc.edu.ph), not a personal Gmail.',
-    notconfigured: 'Sign-in isn’t set up on this server yet. Please tell the admin.',
-  }[reason] || 'Sign-in didn’t work. Please try again.';
-  const dlg = $('#notice');
-  dlg.replaceChildren(
-    h('button', { class: 'dlg-close', type: 'button', 'aria-label': 'Close', onclick: () => dlg.close() }, icon('close')),
-    h('h2', {}, 'Couldn’t sign you in'),
-    h('p', { class: 'muted' }, text),
-    reason === 'notconfigured' ? null
-      : h('a', { class: 'btn btn-google', href: signInUrl(localStorage.getItem('card-draft') ? '/decorate#save' : '/') }, 'Try another account'),
-  );
-  dlg.showModal();
-}

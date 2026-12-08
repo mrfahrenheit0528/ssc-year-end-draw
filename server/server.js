@@ -161,6 +161,8 @@ function safeNext(v) {
   const s = String(v || '');
   return /^\/(?![\/\\])[\w\-./#?=&%]*$/.test(s) && s.length <= 200 ? s : null;
 }
+// A sign-in that didn't work goes back to the sign-in page, which explains why.
+const signinError = (reason, next) => '/signin?error=' + reason + (next ? '&next=' + encodeURIComponent(next) : '');
 const homeAfterSignIn = (u, next) => next || (u.wishlist_done ? '/' : '/decorate');
 
 function signIn(res, user, next) {
@@ -183,7 +185,7 @@ const route = (method, p, opts, handler) => routes.set(`${method} ${p}`, { ...op
 route('GET', '/auth/google', {}, ({ req, res, url }) => {
   const next = safeNext(url.searchParams.get('next'));
   if (DEV_LOGIN) return redirect(res, '/auth/dev' + (next ? '?next=' + encodeURIComponent(next) : ''));
-  if (!GOOGLE_CLIENT_ID) return redirect(res, '/?signin_error=notconfigured');
+  if (!GOOGLE_CLIENT_ID) return redirect(res, '/signin?error=notconfigured');
   // The callback URL registered with Google uses PUBLIC_URL's host; start there so the cookie matches.
   if (req.headers.host !== new URL(PUBLIC_URL).host) return redirect(res, PUBLIC_URL + req.url);
   const state = crypto.randomBytes(16).toString('base64url');
@@ -202,8 +204,9 @@ route('GET', '/auth/google', {}, ({ req, res, url }) => {
 });
 
 route('GET', '/auth/google/callback', {}, async ({ req, res, url }) => {
-  const failTo = (reason) => redirect(res, '/?signin_error=' + reason, { 'Set-Cookie': authCookie('', 0) });
   const [state, nonce, nextB64] = String(parseCookies(req.headers.cookie).g_auth || '').split('.');
+  const next = safeNext(Buffer.from(nextB64 || '', 'base64url').toString('utf8'));
+  const failTo = (reason) => redirect(res, signinError(reason, next), { 'Set-Cookie': authCookie('', 0) });
   const code = url.searchParams.get('code');
   if (!state || !code || !safeEqual(state, url.searchParams.get('state') || '')) return failTo('failed');
 
@@ -238,7 +241,7 @@ route('GET', '/auth/google/callback', {}, async ({ req, res, url }) => {
 
   const user = db.prepare("SELECT * FROM users WHERE email = ? AND role = 'member'").get(mail);
   if (!user) return failTo('notlisted');
-  signIn(res, user, safeNext(Buffer.from(nextB64 || '', 'base64url').toString('utf8')));
+  signIn(res, user, next);
 });
 
 // --- demo/testing only: pick an officer instead of going to Google ---
@@ -251,15 +254,17 @@ if (DEV_LOGIN) {
       `<b>${esc(p.name)}</b><span>${esc(p.email)}</span></a>`).join('');
     res.writeHead(200, { 'Content-Type': 'text/html; charset=utf-8', 'Cache-Control': 'no-store' });
     res.end(`<!DOCTYPE html><html lang="en"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width, initial-scale=1">
-<title>Demo sign-in</title><link rel="stylesheet" href="/css/style.css"></head><body class="page-center">
-<main class="sheet devsheet"><h1>Demo sign-in</h1><p class="muted">On the real site this is Google’s account chooser. Pick an officer:</p>
-${links}<a class="devpick" href="/auth/dev/login?email=someone.else%40gmail.com&amp;next=${encodeURIComponent(next)}"><b>Someone not on the list</b><span>someone.else@gmail.com</span></a>
-</main></body></html>`);
+<title>Demo sign-in</title><link rel="stylesheet" href="/css/fonts.css"><link rel="stylesheet" href="/css/style.css"></head>
+<body class="page page-signin"><div class="backdrop flow-sky" aria-hidden="true"><span class="moon"></span></div><div class="backdrop flow-land" aria-hidden="true"></div>
+<main class="signin-wrap"><section class="signin-card"><span class="signin-badge" aria-hidden="true"></span>
+<p class="eyebrow">Demo only</p><h1 class="signin-h">Choose an account</h1><p class="signin-sub">On the real site this is Google’s account chooser. Pick an officer:</p>
+<div class="devsheet">${links}<a class="devpick" href="/auth/dev/login?email=someone.else%40gmail.com&amp;next=${encodeURIComponent(next)}"><b>Someone not on the list</b><span>someone.else@gmail.com</span></a></div>
+</section></main></body></html>`);
   });
   route('GET', '/auth/dev/login', {}, ({ res, url }) => {
     const mail = String(url.searchParams.get('email') || '').toLowerCase();
     const user = db.prepare("SELECT * FROM users WHERE email = ? AND role = 'member'").get(mail);
-    if (!user) return redirect(res, '/?signin_error=notlisted');
+    if (!user) return redirect(res, signinError('notlisted', safeNext(url.searchParams.get('next'))));
     signIn(res, user, safeNext(url.searchParams.get('next')));
   });
 }

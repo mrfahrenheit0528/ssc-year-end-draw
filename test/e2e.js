@@ -105,14 +105,14 @@ try {
   });
   await check('wrong state is rejected', async () => {
     const r = await googleSignIn(juan, { tamperState: true });
-    assert.equal(r.location, '/?signin_error=failed'); assert.ok(!r.sid);
+    assert.equal(r.location, '/signin?error=failed'); assert.ok(!r.sid);
   });
   await check('callback without the state cookie is rejected', async () => {
     const r = await req('/auth/google/callback?code=ok&state=abc');
-    assert.equal(r.location, '/?signin_error=failed');
+    assert.equal(r.location, '/signin?error=failed');
   });
   await check('token endpoint error is rejected', async () => {
-    assert.equal((await googleSignIn({ ...juan, code: 'bad' })).location, '/?signin_error=failed');
+    assert.equal((await googleSignIn({ ...juan, code: 'bad' })).location, '/signin?error=failed');
   });
   for (const [what, extra] of [
     ['wrong audience', { aud: 'someone-else' }], ['wrong issuer', { iss: 'https://evil.example' }],
@@ -120,17 +120,17 @@ try {
   ]) {
     await check(`${what} is rejected`, async () => {
       const r = await googleSignIn({ ...juan, ...extra });
-      assert.equal(r.location, '/?signin_error=failed'); assert.ok(!r.sid);
+      assert.equal(r.location, '/signin?error=failed'); assert.ok(!r.sid);
     });
   }
   await check('personal Gmail is refused (domain)', async () => {
-    assert.equal((await googleSignIn({ email: 'juan@gmail.com' })).location, '/?signin_error=domain');
+    assert.equal((await googleSignIn({ email: 'juan@gmail.com' })).location, '/signin?error=domain');
   });
   await check('school email without a Workspace hd claim is refused', async () => {
-    assert.equal((await googleSignIn({ email: 'juan.delacruz@my.cspc.edu.ph' })).location, '/?signin_error=domain');
+    assert.equal((await googleSignIn({ email: 'juan.delacruz@my.cspc.edu.ph' })).location, '/signin?error=domain');
   });
   await check('CSPC account not on the officer list is refused', async () => {
-    assert.equal((await googleSignIn({ email: 'random.student@my.cspc.edu.ph', hd: 'my.cspc.edu.ph' })).location, '/?signin_error=notlisted');
+    assert.equal((await googleSignIn({ email: 'random.student@my.cspc.edu.ph', hd: 'my.cspc.edu.ph' })).location, '/signin?error=notlisted');
   });
   await check('listed officer signs in, goes to /decorate (no card yet)', async () => {
     const r = await googleSignIn(juan);
@@ -235,7 +235,7 @@ try {
     const id = (await req('/api/admin/overview', { cookie: admin })).data.users.find((u) => u.email === 'juan.delacruz@my.cspc.edu.ph').id;
     assert.equal((await req('/api/admin/user-delete', { cookie: admin, body: { id } })).status, 200);
     assert.equal((await req('/api/me', { cookie: juanCookie })).data.me, null);
-    assert.equal((await googleSignIn(juan)).location, '/?signin_error=notlisted');
+    assert.equal((await googleSignIn(juan)).location, '/signin?error=notlisted');
   });
   await check('logout', async () => {
     assert.equal((await req('/api/logout', { cookie: admin, method: 'POST' })).status, 415, 'non-JSON POST refused');

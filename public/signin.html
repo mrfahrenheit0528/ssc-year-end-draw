@@ -1,0 +1,35 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>Sign in · SSC Wishlist 2026</title>
+  <link rel="icon" href="/favicon.svg" type="image/svg+xml">
+  <link rel="stylesheet" href="/css/fonts.css">
+  <link rel="stylesheet" href="/css/style.css">
+  <script type="module" src="/js/signin.js"></script>
+</head>
+<body class="page page-signin">
+  <div class="backdrop flow-sky" aria-hidden="true"><span class="moon"></span></div>
+  <div class="backdrop flow-land" aria-hidden="true"></div>
+  <canvas id="snow" aria-hidden="true"></canvas>
+  <header class="flow-head"><span id="brand"></span><span></span><div class="flow-tools" id="tools"><a id="close" class="icon-btn" href="/" aria-label="Back to the cards"></a></div></header>
+
+  <main class="signin-wrap">
+    <section class="signin-card" aria-labelledby="signin-title">
+      <span class="signin-badge" aria-hidden="true"></span>
+      <p class="eyebrow">SSC Wishlist 2026</p>
+      <h1 id="signin-title" class="signin-h">Welcome back</h1>
+      <p class="signin-sub">Sign in to edit your wishlist.</p>
+
+      <div id="signin-error" class="signin-error" role="alert" hidden></div>
+
+      <a id="google" class="btn btn-google" href="/auth/google"></a>
+      <p class="signin-note">Use your <b>@my.cspc.edu.ph</b> Google account. Only SSC officers on the list can sign in.</p>
+
+      <div class="signin-or"><span>No card yet?</span></div>
+      <a class="signin-alt" href="/decorate" id="write">Write my wishlist</a>
+    </section>
+  </main>
+</body>
+</html>

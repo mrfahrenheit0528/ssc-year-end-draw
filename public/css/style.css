@@ -976,6 +976,58 @@ select.dark-input option { color: #111; }
 .page-admin .import summary { color: var(--gold); }
 .page-admin .notice-bar { -webkit-backdrop-filter: blur(8px); backdrop-filter: blur(8px); }
 
+/* ---------- officers' sign-in page (and the demo account picker) ---------- */
+.page-signin { display: flex; flex-direction: column; min-height: 100vh; background: #06102a; }
+.signin-wrap { flex: 1; display: grid; place-items: center; padding: 3.2rem 1rem clamp(4rem, 14vh, 9rem); }
+.signin-card {
+  position: relative; width: min(420px, 100%); padding: 3.4rem 2.2rem 2rem; text-align: center;
+  background: linear-gradient(160deg, rgba(40, 66, 120, .55), rgba(10, 24, 54, .66));
+  border: 1px solid rgba(255, 255, 255, .2); border-radius: 26px;
+  -webkit-backdrop-filter: blur(16px) saturate(1.3); backdrop-filter: blur(16px) saturate(1.3);
+  box-shadow: 0 30px 80px rgba(0, 0, 0, .45), inset 0 1px 0 rgba(255, 255, 255, .16);
+  animation: rise .6s cubic-bezier(.2, .8, .2, 1) backwards;
+}
+/* a sealed envelope peeking over the top of the card */
+.signin-badge {
+  position: absolute; left: 50%; top: 0; width: 92px; aspect-ratio: 470 / 330; transform: translate(-50%, -55%) rotate(-4deg);
+  border-radius: 8px; background: linear-gradient(160deg, #c62d38, #9f1b26);
+  box-shadow: 0 14px 28px rgba(3, 10, 30, .45);
+}
+.signin-badge::before {
+  content: ''; position: absolute; inset: 0; border-radius: 8px 8px 0 0;
+  background: linear-gradient(170deg, #d63a45, #a51f2a); clip-path: polygon(0 0, 100% 0, 50% 62%);
+  filter: drop-shadow(0 2px 2px rgba(0, 0, 0, .3));
+}
+.signin-badge::after {
+  content: ''; position: absolute; left: 50%; top: 62%; width: 30%; aspect-ratio: 1; transform: translate(-50%, -50%);
+  border-radius: 50%; background: radial-gradient(circle at 35% 30%, #f3d27c, #c3902f 55%, #8a6116);
+  box-shadow: 0 2px 4px rgba(0, 0, 0, .35), inset 0 0 0 3px rgba(255, 255, 255, .12);
+}
+.signin-h {
+  font-family: 'Last Christmas', var(--font); font-weight: 400; letter-spacing: 0; line-height: 1;
+  font-size: clamp(2.6rem, 9vw, 3.3rem); margin: .1em 0 .25em; color: #fff7e6;
+  text-shadow: 0 0 26px rgba(255, 215, 140, .26), 0 3px 0 rgba(0, 0, 0, .18);
+}
+.signin-sub { color: rgba(240, 244, 255, .78); margin-bottom: 1.6rem; }
+.signin-card .btn-google { border-radius: 14px; box-shadow: 0 10px 24px rgba(3, 10, 30, .35); gap: .7rem; }
+.signin-note { color: rgba(240, 244, 255, .6); font-size: .86rem; margin: 1rem 0 0; }
+.signin-note b { color: rgba(240, 244, 255, .85); }
+.signin-error {
+  display: flex; gap: .75rem; align-items: flex-start; text-align: left; margin: 0 0 1.3rem; padding: .9rem 1rem;
+  color: #ffe3e4; background: rgba(212, 71, 77, .18); border: 1px solid rgba(255, 120, 125, .45); border-radius: 14px;
+}
+.signin-error .icon { flex: none; width: 22px; height: 22px; margin-top: 1px; color: #ff9a9e; }
+.signin-error b { display: block; color: #fff; margin-bottom: .15rem; }
+.signin-error span { font-size: .9rem; }
+.signin-or { display: flex; align-items: center; gap: .8rem; margin: 1.6rem 0 .7rem; color: rgba(240, 244, 255, .5); font-size: .85rem; }
+.signin-or::before, .signin-or::after { content: ''; flex: 1; height: 1px; background: rgba(255, 255, 255, .15); }
+.signin-alt { display: inline-flex; align-items: center; gap: .4rem; color: var(--gold); font-weight: 700; text-decoration: none; }
+.signin-alt:hover { text-decoration: underline; text-underline-offset: 3px; }
+/* demo only: the pretend Google account chooser */
+.signin-card .devsheet { display: grid; gap: .55rem; margin-top: 1.2rem; text-align: left; }
+.signin-card .devpick { background: rgba(255, 255, 255, .06); border-color: rgba(255, 255, 255, .16); }
+.signin-card .devpick:hover { border-color: var(--gold); background: rgba(255, 255, 255, .1); }
+
 /* ---------- home: background music button ---------- */
 .music-btn {
   position: fixed; right: 18px; bottom: 18px; z-index: 60;

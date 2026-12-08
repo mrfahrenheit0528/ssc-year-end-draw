@@ -1,14 +1,25 @@
-// Background music for the home page, played quietly.
-// The tracks are the audio files in public/audio (the server lists them). Browsers don't let a
-// page play sound until the visitor interacts with it, so the music starts on the first click,
-// tap or key press, unless the visitor turned it off with the button (remembered on this device).
-import { h, icon } from './ui.js';
+// Background music, played quietly on the home and decorate pages.
+// The tracks are the audio files in public/audio (the server lists them at /api/music).
+//
+// Continuity: going from one page to the next reloads the page, which would restart the song,
+// so the current track and position are kept in sessionStorage and the next page picks up
+// where the last one left off.
+//
+// Browsers don't let a page play sound until the visitor interacts with the site. Most let a
+// page that was opened by a click on the same site play right away; otherwise the music
+// starts on the first click, tap or key press. The visitor can turn it off with the music
+// button (remembered on this device).
+import { h, icon, api } from './ui.js';
 
 const VOLUME = 0.2;          // 0 to 1
 const KEY = 'music';         // localStorage: 'off' when the visitor muted it
+const POS = 'music-pos';     // sessionStorage: { track, time, at }
 
-export function startMusic(tracks) {
+// opts.mount: an element to put the button in (otherwise it floats in the bottom-right corner).
+export async function startMusic(tracks, opts = {}) {
+  if (!tracks) tracks = (await api('/music').catch(() => ({ music: [] }))).music;
   if (!tracks?.length) return;
+
   const audio = new Audio();
   audio.preload = 'auto';
   audio.volume = 0;
@@ -17,10 +28,36 @@ export function startMusic(tracks) {
   let wanted = localStorage.getItem(KEY) !== 'off';
   let fade;
 
-  const load = (i) => { index = (i + tracks.length) % tracks.length; audio.src = tracks[index]; };
-  load(0);
+  const load = (i, time = 0) => {
+    index = (i + tracks.length) % tracks.length;
+    audio.src = tracks[index];
+    if (time > 0) audio.addEventListener('loadedmetadata', () => {
+      audio.currentTime = audio.duration ? time % audio.duration : time;
+    }, { once: true });
+  };
+
+  // Where the last page stopped. If it was only a moment ago, add the time spent loading this
+  // page so the song keeps its pace; after a long gap (like signing in with Google), just resume.
+  const saved = () => {
+    try {
+      const s = JSON.parse(sessionStorage.getItem(POS));
+      if (!s || tracks[s.track] !== s.src) return null;
+      const gap = (Date.now() - s.at) / 1000;
+      return { track: s.track, time: s.time + (gap < 15 ? gap : 0) };
+    } catch { return null; }
+  };
+  const save = () => {
+    if (audio.paused && !audio.currentTime) return;
+    sessionStorage.setItem(POS, JSON.stringify({ track: index, src: tracks[index], time: audio.currentTime, at: Date.now() }));
+  };
+  const resume = saved();
+  load(resume?.track ?? 0, resume?.time ?? 0);
+
   audio.addEventListener('ended', () => { load(index + 1); play(); });
   audio.addEventListener('error', () => { if (tracks.length > 1) { load(index + 1); if (wanted) play(); } });
+  let lastSave = 0;
+  audio.addEventListener('timeupdate', () => { if (Date.now() - lastSave > 1000) { lastSave = Date.now(); save(); } });
+  addEventListener('pagehide', save);
 
   const fadeTo = (target, ms, then) => {
     clearInterval(fade);
@@ -32,10 +69,9 @@ export function startMusic(tracks) {
     }, 40);
   };
 
-  const btn = h('button', { class: 'music-btn', type: 'button' });
+  const btn = h('button', { class: 'music-btn' + (opts.mount ? ' music-btn-inline' : ''), type: 'button' });
   const paint = () => {
-    const on = !audio.paused;
-    btn.classList.toggle('on', on);
+    btn.classList.toggle('on', !audio.paused);
     btn.setAttribute('aria-pressed', String(wanted));
     btn.setAttribute('aria-label', wanted ? 'Turn music off' : 'Turn music on');
     btn.title = btn.getAttribute('aria-label');
@@ -44,10 +80,13 @@ export function startMusic(tracks) {
   audio.addEventListener('play', paint);
   audio.addEventListener('pause', paint);
 
+  // A song carried over from the last page comes back quickly; a fresh start fades in gently.
+  let first = true;
   function play() {
-    return audio.play().then(() => fadeTo(VOLUME, 2000)).catch(() => {});
+    const ms = first && resume ? 350 : 2000;
+    return audio.play().then(() => { first = false; fadeTo(VOLUME, ms); }).catch(() => {});
   }
-  const stop = () => fadeTo(0, 400, () => audio.pause());
+  const stop = () => fadeTo(0, 400, () => { audio.pause(); save(); });
 
   btn.addEventListener('click', () => {
     wanted = !wanted;
@@ -56,7 +95,7 @@ export function startMusic(tracks) {
     paint();
   });
 
-  // Start on the visitor's first interaction (the button handles its own clicks).
+  // If the browser blocked it, start on the visitor's first interaction (the button handles its own clicks).
   const kick = (e) => {
     if (!btn.contains(e.target) && wanted && audio.paused) play();
   };
@@ -68,11 +107,21 @@ export function startMusic(tracks) {
   // Quiet while the tab is hidden; back when it returns.
   document.addEventListener('visibilitychange', () => {
     if (!wanted) return;
-    if (document.hidden) { clearInterval(fade); audio.pause(); }
+    if (document.hidden) { clearInterval(fade); audio.pause(); save(); }
     else { audio.volume = 0; play(); }
+  });
+  // Coming back with the browser's Back button can restore this page as it was: catch up with
+  // wherever the other page got to.
+  addEventListener('pageshow', (e) => {
+    if (!e.persisted || !wanted) return;
+    const s = saved();
+    if (s) load(s.track, s.time);
+    first = true;
+    audio.volume = 0;
+    play();
   });
 
   paint();
-  document.body.append(btn);
-  if (wanted) play(); // may be blocked until the first interaction; that's fine
+  if (opts.mount) opts.mount.prepend(btn); else document.body.append(btn);
+  if (wanted) play();
 }

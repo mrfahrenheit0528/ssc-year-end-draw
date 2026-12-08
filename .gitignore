@@ -2,3 +2,7 @@ node_modules/
 data/
 .env
 members.csv
+
+# background music: local/server only, never in the public repo
+public/audio/*
+!public/audio/README.txt

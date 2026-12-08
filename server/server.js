@@ -279,6 +279,8 @@ async function musicTracks() {
   }
 }
 
+route('GET', '/api/music', {}, async () => ({ music: await musicTracks() }));
+
 route('GET', '/api/wishlists', {}, async () => ({
   partyAt: PARTY_AT,
   music: await musicTracks(),

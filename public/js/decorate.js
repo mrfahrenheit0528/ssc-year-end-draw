@@ -1,5 +1,6 @@
 import { $, h, api, toast, setBusy, getMe, startSnow, icon, googleLogo, signInUrl, brand } from './ui.js';
 import { renderCard, renderTile, sealImg } from './cardview.js';
+import { startMusic } from './music.js';
 import { CARDS, ENVELOPES, SEALS, FONTS, COLORS, DEFAULT_DESIGN, cleanDesign } from './designs.js';
 
 startSnow();
@@ -48,7 +49,13 @@ const STEP_NAMES = ['Nickname', 'Wishlist', 'Card', 'Nickname style', 'Envelope'
 
 function start() {
   $('#brand').replaceWith(brand());
-  $('#close').append(icon('close'));
+  const close = $('#close');
+  close.append(icon('close'));
+  // the music button sits beside the close button
+  const tools = h('div', { class: 'flow-tools' });
+  close.replaceWith(tools);
+  tools.append(close);
+  startMusic(null, { mount: tools });
   go(0);
 }
 

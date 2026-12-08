@@ -1,4 +1,4 @@
-// Background music, played quietly on the home and decorate pages.
+// Background music, played quietly on the home, decorate and admin pages.
 // The tracks are the audio files in public/audio (the server lists them at /api/music).
 //
 // Continuity: going from one page to the next reloads the page, which would restart the song,

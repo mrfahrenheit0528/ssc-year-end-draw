@@ -1,7 +1,9 @@
 import { $, h, api, toast, setBusy, showError, getMe, logout, startSnow, icon, brand } from './ui.js';
 import { deriveAuthKey, randomSalt } from './crypto-core.js';
+import { startMusic } from './music.js';
 
 startSnow();
+startMusic(); // the same music as the other pages, carried on from where it was
 
 const show = (view) => {
   for (const v of ['login', 'setup', 'panel']) $('#view-' + v).hidden = v !== view;

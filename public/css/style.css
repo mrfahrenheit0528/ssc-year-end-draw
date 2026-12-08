@@ -110,24 +110,25 @@ code { background: rgba(255, 255, 255, .1); padding: .1em .4em; border-radius: 6
 }
 .brand { display: inline-flex; align-items: center; gap: .65rem; text-decoration: none; }
 .brand-logo { width: auto; height: 46px; filter: drop-shadow(0 2px 6px rgba(0, 0, 0, .35)); }
-.brand-name {
-  font-family: 'Last Christmas', var(--font); font-weight: 400; font-size: 2rem; line-height: 1; letter-spacing: 0;
-  color: #fff7e6; text-shadow: 0 0 14px rgba(255, 215, 140, .25); padding-top: .15em;
-}
-.brand-name b { font-family: 'Amore Christmas', var(--font); font-weight: 400; font-size: .62em; color: var(--gold); }
+.brand-name { font-weight: 750; font-size: 1.12rem; letter-spacing: -.01em; color: var(--text); }
 .nav-actions { display: flex; align-items: center; gap: .5rem; }
 
 /* ---------- home: the night scene ---------- */
-.page-home { background: #c9d7e5; }
+.page-home { background: #d2dfec; }
 .page-home #snow { z-index: 3; }
 .scene {
-  position: relative; z-index: 2;
+  position: relative; z-index: 2; background: #2a5384;
+  overflow: clip;   /* the sticky sky must not hang out below the scene (clip, unlike hidden, keeps sticky working) */
+}
+/* The sky (with stars and moon) stays in place while the landscape scrolls up over it. */
+.sky {
+  position: sticky; top: 0; z-index: 0; height: 100vh; margin-bottom: -100vh; pointer-events: none; overflow: hidden;
   background: linear-gradient(180deg, #06102a 0%, #0b1c3f 30%, #15325e 62%, #2a5384 100%);
 }
-.sky {
-  position: absolute; inset: 0; pointer-events: none; overflow: hidden;
+.sky::before {
+  content: ''; position: absolute; inset: 0;
   background: url(/img/stars.svg) 0 0 / 420px 300px;
-  -webkit-mask-image: linear-gradient(#000 25%, transparent 70%); mask-image: linear-gradient(#000 25%, transparent 70%);
+  -webkit-mask-image: linear-gradient(#000 25%, transparent 75%); mask-image: linear-gradient(#000 25%, transparent 75%);
 }
 .moon {
   position: absolute; top: clamp(84px, 11vw, 120px); right: clamp(5%, 11vw, 13%);
@@ -139,7 +140,7 @@ code { background: rgba(255, 255, 255, .1); padding: .1em .4em; border-radius: 6
     radial-gradient(circle at 35% 32%, #fffdf3, #f3eacb 60%, #ddd0a6);
   box-shadow: 0 0 30px 6px rgba(255, 244, 210, .35), 0 0 110px 40px rgba(170, 195, 255, .14);
 }
-.scene > .nav { position: relative; z-index: 4; }
+.scene > .nav { position: sticky; top: 0; z-index: 4; will-change: opacity; }
 /* The landscape. It sits above the heading, so the hills slide over the text while it fades. */
 .scene::after {
   content: ''; position: absolute; left: 0; right: 0; bottom: 0; z-index: 1; pointer-events: none;
@@ -149,12 +150,12 @@ code { background: rgba(255, 255, 255, .1); padding: .1em .4em; border-radius: 6
 .hero { position: relative; text-align: center; padding: clamp(.5rem, 3vw, 2rem) 1rem 0; }
 /* Stays where it is while the page scrolls (top is set by home.js), and fades out. */
 .hero-text { position: sticky; z-index: 0; will-change: opacity; }
-.hero-text > *, .hero > .fan, .hero > .hero-cta { animation: rise .9s cubic-bezier(.2, .8, .2, 1) both; }
+.hero-text > *, .cta-stack > .fan, .cta-stack > .hero-cta { animation: rise .9s cubic-bezier(.2, .8, .2, 1) backwards; }
 .hero-text > :nth-child(2) { animation-delay: .08s; }
 .hero-text > :nth-child(3) { animation-delay: .16s; }
 .hero-text > :nth-child(4), .hero-text > :nth-child(5) { animation-delay: .24s; }
-.hero > .fan { animation-delay: .36s; }
-.hero > .hero-cta { animation-delay: .46s; }
+.cta-stack > .fan { animation-delay: .36s; }
+.cta-stack > .hero-cta { animation-delay: .46s; }
 @keyframes rise { from { opacity: 0; transform: translateY(14px); filter: blur(4px); } to { opacity: 1; transform: none; filter: none; } }
 .title {
   font-family: 'Last Christmas', var(--font); font-weight: 400; letter-spacing: 0;
@@ -180,8 +181,10 @@ code { background: rgba(255, 255, 255, .1); padding: .1em .4em; border-radius: 6
 .party-date { color: rgba(240, 244, 255, .6); font-size: .92rem; margin-bottom: 2rem; }
 
 /* Sample cards, with the button right in front of them. */
-.fan { position: relative; z-index: 2; display: flex; justify-content: center; align-items: flex-end; height: clamp(190px, 30vw, 270px); }
-.fan .tile { width: clamp(140px, 20vw, 200px); flex: none; margin: 0 -1.8rem; transform-origin: 50% 100%; }
+/* Everything here is measured in cqw = 1% of the button's width. */
+.cta-stack { position: relative; z-index: 2; container-type: inline-size; width: min(440px, calc(100vw - 2rem)); margin: 0 auto; }
+.fan { position: relative; display: flex; justify-content: center; align-items: flex-end; height: 48cqw; }
+.fan .tile { width: 32cqw; flex: none; margin: 0 -6.5cqw; transform-origin: 50% 100%; }
 .fan .tile:nth-child(1) { transform: rotate(-11deg) translateY(10px); }
 .fan .tile:nth-child(2) { z-index: 2; transform: translateY(-6px); }
 .fan .tile:nth-child(3) { transform: rotate(11deg) translateY(10px); }
@@ -193,10 +196,10 @@ code { background: rgba(255, 255, 255, .1); padding: .1em .4em; border-radius: 6
 
 .hero-cta {
   position: relative; z-index: 3; display: grid; justify-items: center; gap: 1rem;
-  margin-top: -54px; padding: 0 1rem 2.6rem; will-change: opacity;
+  margin-top: -12cqw; padding: 0 0 2.6rem; will-change: opacity;
 }
 .btn-festive {
-  position: relative; display: block; width: min(440px, 100%); padding: 0; text-decoration: none;
+  position: relative; display: block; width: 100%; padding: 0; text-decoration: none;
   border-radius: 16px; isolation: isolate;
   background: var(--grain), linear-gradient(180deg, #9e1d29 0%, #7a1019 55%, #5e0b13 100%);
   background-size: 240px, auto; background-blend-mode: overlay, normal;
@@ -231,7 +234,7 @@ code { background: rgba(255, 255, 255, .1); padding: .1em .4em; border-radius: 6
 .snowfield {
   position: relative; color: var(--snow-ink);
   background: url(/img/drifts.svg) 0 0 / 600px 420px, linear-gradient(#f2f5f7 0, #e3ebf3 35%, #d2dfec 100%);
-  padding: 1rem 0 3rem;
+  padding: 1rem 0 4.5rem;
 }
 /* pines along both sides of the field */
 .snowfield::before, .snowfield::after {
@@ -260,8 +263,6 @@ code { background: rgba(255, 255, 255, .1); padding: .1em .4em; border-radius: 6
 .pinned-row { margin-bottom: 2.6rem; padding-bottom: 2.4rem; border-bottom: 1px dashed #b9c8d8; }
 .pinned-label { display: flex; align-items: center; gap: .4rem; font-weight: 750; color: var(--red); margin-bottom: 1.2rem; }
 .grid-pinned { max-width: 300px; grid-template-columns: 1fr; }
-.waiting { margin: 2.5rem 0 0; color: #5a6b7d; font-size: .95rem; text-align: center; }
-.waiting b { color: var(--snow-ink); }
 
 .tile-wrap { position: relative; }
 .tile-wrap .tile, .tile-wrap .envl { width: 100%; }
@@ -432,11 +433,26 @@ button.tile:hover > .xcard-box { transform: translateY(-5%); }
   perspective: 1400px;
 }
 button.envl {
-  cursor: pointer; filter: drop-shadow(0 2.2cqw 2.6cqw rgba(20, 30, 40, .28));
-  transition: transform .3s cubic-bezier(.2, .9, .3, 1.2), filter .3s;
-  animation: rise .7s cubic-bezier(.2, .8, .2, 1) both; animation-delay: calc(var(--i, 0) * 45ms);
+  cursor: pointer;
+  filter: drop-shadow(0 1.2cqw 1.2cqw rgba(20, 30, 50, .22)) drop-shadow(0 4cqw 5cqw rgba(20, 30, 50, .22));
+  transform: perspective(700px) rotateX(var(--rx, 0deg)) rotateY(var(--ry, 0deg)) translateY(var(--lift, 0px));
+  transition: transform .45s cubic-bezier(.2, .8, .2, 1), filter .3s;
+  /* backwards, not both: a finished animation must not pin the transform, or hover can't move it */
+  animation: rise .7s cubic-bezier(.2, .8, .2, 1) backwards; animation-delay: calc(var(--i, 0) * 45ms);
 }
-button.envl:hover { transform: translateY(-4px) rotate(-1deg); filter: drop-shadow(0 4cqw 4cqw rgba(20, 30, 40, .3)); }
+button.envl:hover {
+  --lift: -6px;
+  transition: transform .12s ease-out, filter .3s;
+  filter: drop-shadow(0 1.6cqw 1.6cqw rgba(20, 30, 50, .2)) drop-shadow(0 7cqw 7cqw rgba(20, 30, 50, .26));
+}
+/* a soft shadow on the snow under each envelope */
+.tile-wrap::before {
+  content: ''; position: absolute; left: 8%; right: 8%; bottom: -16px; height: 26px; z-index: 0; pointer-events: none;
+  background: radial-gradient(closest-side, rgba(40, 60, 90, .34), rgba(40, 60, 90, 0));
+  transition: transform .35s, opacity .35s;
+}
+.tile-wrap:hover::before { transform: scale(.9); opacity: .75; }
+.tile-wrap > .envl { position: relative; z-index: 1; }
 button.envl:focus-visible { outline: 3px solid var(--gold); outline-offset: 6px; border-radius: 6px; }
 .envl > span, .envl > img { position: absolute; }
 .envl-back { inset: 0; z-index: 0; border-radius: 2.4cqw; background: var(--paper), var(--env-in); }
@@ -661,7 +677,7 @@ select.dark-input option { color: #111; }
 .page-home .footer {
   position: relative; margin-top: -1px;
   padding: clamp(170px, 18vw, 270px) 1rem 1.4rem;
-  background: url(/img/ground.svg) center bottom / cover no-repeat, #d2dfec;
+  background: url(/img/ground.svg) center bottom / cover no-repeat;   /* see-through top: shadows above aren't cut off */
   color: #3f5168; font-size: .9rem; font-weight: 650; letter-spacing: .04em;
 }
 #toasts { position: fixed; left: 50%; bottom: 1.4rem; transform: translateX(-50%); z-index: 100; display: grid; gap: .5rem; width: min(420px, calc(100% - 2rem)); }
@@ -674,12 +690,11 @@ select.dark-input option { color: #111; }
   .nav { padding: 1rem; }
   .moon { top: 70px; right: 5%; width: 34px; }
   .brand-logo { height: 38px; }
-  .brand-name { font-size: 1.6rem; }
+  .brand-name { font-size: 1rem; }
   .snowfield::before, .snowfield::after { display: none; }
-  .hero-cta { margin-top: -46px; }
   .pin { top: -16px; right: -8px; width: 44px; height: 44px; }
   .pin-img { width: 40px; height: 40px; }
-  .page-home .footer { background-position: 36% bottom, 0 0; }
+  .page-home .footer { background-position: 36% bottom; }
   .cd-unit { min-width: 62px; }
   .cd-unit b { font-size: 2rem; }
   .grid { grid-template-columns: repeat(2, 1fr); gap: 1.8rem .9rem; }

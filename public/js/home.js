@@ -39,6 +39,7 @@ if (!member) cta.append(h('a', { class: 'cta-link', href: signInUrl('/') }, 'Alr
 {
   const hero = $('#hero');
   const text = $('#hero-text');
+  const nav = $('#nav');
   const place = () => {
     // Stick exactly where it starts, so it doesn't move while the scene scrolls over it.
     const start = hero.getBoundingClientRect().top + scrollY + parseFloat(getComputedStyle(hero).paddingTop);
@@ -47,8 +48,9 @@ if (!member) cta.append(h('a', { class: 'cta-link', href: signInUrl('/') }, 'Alr
   let queued = false;
   const update = () => {
     queued = false;
-    const fadeText = Math.min(1, scrollY / (text.offsetHeight * 1.1));
-    text.style.opacity = String(1 - fadeText);
+    const fade = 1 - Math.min(1, scrollY / (text.offsetHeight * 1.1));
+    text.style.opacity = nav.style.opacity = String(fade);
+    nav.style.visibility = fade < 0.05 ? 'hidden' : '';   // no invisible buttons left to click
     const top = cta.getBoundingClientRect().top;
     cta.style.opacity = String(Math.max(0, Math.min(1, (top - 10) / 170)));
   };
@@ -73,6 +75,18 @@ function togglePin(p) {
   renderWall();
 }
 
+// Mouse hover: the envelope tilts toward the pointer.
+function tilt(el) {
+  el.addEventListener('pointermove', (e) => {
+    if (e.pointerType !== 'mouse') return;
+    const r = el.getBoundingClientRect();
+    const x = (e.clientX - r.left) / r.width - 0.5, y = (e.clientY - r.top) / r.height - 0.5;
+    el.style.setProperty('--ry', `${(x * 16).toFixed(2)}deg`);
+    el.style.setProperty('--rx', `${(-y * 14).toFixed(2)}deg`);
+  });
+  el.addEventListener('pointerleave', () => { el.style.removeProperty('--rx'); el.style.removeProperty('--ry'); });
+}
+
 const pinImg = (cls = 'pin-img') => h('img', { class: cls, src: '/img/pin.svg', alt: '', draggable: 'false' });
 
 // ---------- the wall of cards ----------
@@ -84,6 +98,7 @@ function tileFor(p, i = 0) {
   tile.setAttribute('aria-label', `Open ${p.nickname}’s envelope`);
   tile.style.setProperty('--i', Math.min(i, 12));
   tile.addEventListener('click', () => openViewer(p, tile));
+  tilt(tile);
   const wrap = h('div', { class: 'tile-wrap' + (pinned ? ' is-pinned' : '') }, tile);
   wrap.dataset.search = p.nickname.toLowerCase();
   if (isMe) wrap.append(h('span', { class: 'chip-you' }, 'You'));
@@ -105,7 +120,6 @@ function renderWall() {
   const rest = done.filter((p) => p !== pinnedP);
   // Your own card first, then everyone else.
   rest.sort((a, b) => (b.id === member?.id) - (a.id === member?.id));
-  const waiting = data.people.filter((p) => !p.done);
 
   const search = h('label', { class: 'search' }, icon('search'),
     h('input', { type: 'search', placeholder: 'Find an officer by nickname', value: query, 'aria-label': 'Find an officer by nickname' }));
@@ -129,7 +143,6 @@ function renderWall() {
       h('div', { class: 'grid grid-pinned' }, tileFor(pinnedP))) : null,
     rest.length ? grid : h('div', { class: 'wall-empty' }, 'No wishlists yet. Be the first to write yours!'),
     none,
-    waiting.length ? h('p', { class: 'waiting' }, h('b', {}, 'Still writing: '), waiting.map((p) => p.nickname).join(', ')) : null,
   ].filter(Boolean));
   filter();
 }

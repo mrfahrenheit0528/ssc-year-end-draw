@@ -1,5 +1,5 @@
-email,name,nickname,role
-ADMIN,SSC Admin,Admin,admin
-juan.delacruz@my.cspc.edu.ph,Juan Dela Cruz,Juan,
-maria.santos@my.cspc.edu.ph,Maria Clara Santos,Maria,
-jose.reyes@my.cspc.edu.ph,Jose Rizal Reyes,Pepe,
+email,name,role
+ADMIN,SSC Admin,admin
+juan.delacruz@my.cspc.edu.ph,Juan Dela Cruz,
+maria.santos@my.cspc.edu.ph,Maria Clara Santos,
+jose.reyes@my.cspc.edu.ph,Jose Rizal Reyes,

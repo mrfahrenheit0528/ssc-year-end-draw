@@ -47,12 +47,12 @@ Run the tests with `npm test`. They use a fake Google token server and a throwaw
 ### The officer list (`members.csv`)
 
 ```
-email,name,nickname,role
-ADMIN,SSC Admin,Admin,admin
-juan.delacruz@my.cspc.edu.ph,Juan Dela Cruz,Juan,
+email,name,role
+ADMIN,SSC Admin,admin
+juan.delacruz@my.cspc.edu.ph,Juan Dela Cruz,
 ```
 
-- **Officers and advisers:** their CSPC email, full name, a starting nickname (they can change it), and a blank role. Emails must end in one of `ALLOWED_EMAIL_DOMAINS` (default `my.cspc.edu.ph, cspc.edu.ph`).
+- **Officers and advisers:** their CSPC email, full name, and a blank role. Officers choose their own nickname when they make their card (until then, the admin panel shows their first name). Emails must end in one of `ALLOWED_EMAIL_DOMAINS` (default `my.cspc.edu.ph, cspc.edu.ph`).
 - **Admin accounts are separate.** An admin row has an Admin ID (such as `ADMIN`) instead of an email, and role `admin`.
   - The admin opens `/admin`, signs in with the `DEFAULT_PASSWORD` the first time, and then chooses their own password.
   - If the admin forgot it, run `npm run reset-account -- ADMIN` on the server.

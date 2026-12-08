@@ -213,15 +213,18 @@ try {
     assert.ok(Array.isArray(data.users));
   });
   await check('add officer: only CSPC emails, no duplicates', async () => {
-    const add = (email) => req('/api/admin/users', { cookie: admin, body: { email, name: 'New Person', nickname: 'Newbie', role: 'member' } });
+    const add = (email) => req('/api/admin/users', { cookie: admin, body: { email, name: 'New Person', role: 'member' } });
     assert.equal((await add('new.person@my.cspc.edu.ph')).status, 200);
     assert.equal((await add('NEW.PERSON@my.cspc.edu.ph')).status, 409);
     assert.equal((await add('someone@gmail.com')).status, 400);
   });
   await check('CSV import', async () => {
-    const csv = 'email,name,nickname,role\nana.cruz@my.cspc.edu.ph,Ana Cruz,Ana,\nbad@gmail.com,Bad,Bad,\n';
+    const csv = 'email,name,role\nana.cruz@my.cspc.edu.ph,Ana Cruz,\nbad@gmail.com,Bad,\nADMIN3,Third Admin,admin\n';
     const { data } = await req('/api/admin/import', { cookie: admin, body: { csv } });
-    assert.equal(data.added, 1); assert.equal(data.errors.length, 1);
+    assert.equal(data.added, 2); assert.equal(data.errors.length, 1);
+    const users = (await req('/api/admin/overview', { cookie: admin })).data.users;
+    assert.equal(users.find((u) => u.adminId === 'ADMIN3')?.role, 'admin');
+    assert.equal(users.find((u) => u.email === 'ana.cruz@my.cspc.edu.ph')?.nickname, 'Ana');
   });
   await check('clear a card', async () => {
     const id = (await req('/api/admin/overview', { cookie: admin })).data.users.find((u) => u.email === 'juan.delacruz@my.cspc.edu.ph').id;

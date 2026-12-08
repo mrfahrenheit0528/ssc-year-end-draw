@@ -1,5 +1,5 @@
 // Usage: npm run import -- members.csv
-// CSV columns: email, name, nickname, role
+// CSV columns: email, name, role
 //   email = the officer's @my.cspc.edu.ph address (for an admin row: an Admin ID such as ADMIN, role = admin)
 import { readFileSync } from 'node:fs';
 import { importCsv } from '../server/users.js';

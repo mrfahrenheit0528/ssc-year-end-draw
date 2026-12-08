@@ -52,10 +52,11 @@ export function parseCsv(textIn) {
   return rows;
 }
 
-// Members: { email, name, nickname }. Admins: { adminId, name, role: 'admin' }.
-export function addUser({ email: mail, adminId: aid, name, nickname, role }) {
+// Members: { email, name }. Admins: { adminId, name, role: 'admin' }.
+// The nickname starts as the first name; officers choose their own when they make their card.
+export function addUser({ email: mail, adminId: aid, name, role }) {
   const n = text(name, { max: 80, min: 1, name: 'Name' });
-  const nick = text(nickname || n.split(/\s+/)[0], { max: 30, min: 1, name: 'Nickname' });
+  const nick = text(n.split(/\s+/)[0], { max: 30, min: 1, name: 'Nickname' });
   const isAdmin = role === 'admin';
   const key = isAdmin ? adminId(aid) : email(mail);
   try {
@@ -75,15 +76,17 @@ export function resetUser(id) {
   });
 }
 
-// Rows: email (or admin ID), name, nickname, role   (a header row is skipped)
+// Rows: email (or admin ID), name, role   (a header row is skipped)
+// Older files with a nickname column (email, name, nickname, role) still work; the nickname is ignored.
 export function importCsv(csvText) {
   let added = 0;
   const errors = [];
   for (const [i, r] of parseCsv(csvText).entries()) {
     if (i === 0 && /email|student|^id$/i.test(r[0] || '')) continue;
     try {
-      const role = (r[3] || '').toLowerCase() === 'admin' ? 'admin' : 'member';
-      addUser({ email: r[0], adminId: r[0], name: r[1], nickname: r[2], role });
+      const roleCell = (r.length >= 4 ? r[3] : r[2]) || '';
+      const role = roleCell.trim().toLowerCase() === 'admin' ? 'admin' : 'member';
+      addUser({ email: r[0], adminId: r[0], name: r[1], role });
       added++;
     } catch (e) {
       errors.push(`Line ${i + 1}: ${e.message}`);

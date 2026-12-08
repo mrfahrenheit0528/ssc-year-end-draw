@@ -96,7 +96,7 @@ function renderStats() {
   $('#bar-fill').style.width = (u.length ? Math.round((done.length / u.length) * 100) : 0) + '%';
   const missing = u.filter((x) => !x.cardDone);
   $('#missing').textContent = missing.length
-    ? `No card yet (${missing.length}): ${missing.map((x) => x.nickname).join(', ')}`
+    ? `No card yet (${missing.length}): ${missing.map((x) => x.name).join(', ')}`
     : 'Everyone has a card!';
 }
 
@@ -112,7 +112,7 @@ function renderMembers() {
   $('#member-count').textContent = data.users.length;
   $('#members').replaceChildren(...data.users.map((u) => h('tr', {},
     h('td', {}, u.name),
-    h('td', {}, u.nickname),
+    h('td', {}, u.cardDone ? u.nickname : h('span', { class: 'no' }, '—')), // chosen when they make their card
     h('td', { class: 'mono' }, u.email),
     h('td', {}, u.status === 'active' ? h('span', { class: 'yes' }, 'Yes') : h('span', { class: 'no' }, 'Not yet')),
     h('td', {}, u.cardDone ? h('span', { class: 'yes' }, 'Done') : h('span', { class: 'no' }, '—')),
@@ -120,13 +120,13 @@ function renderMembers() {
       u.cardDone ? action('Clear card', '', async () => {
         if (!await ask({ title: `Clear ${u.name}’s card?`, text: 'They will need to decorate it again.', yes: 'Clear card', icon: 'eraser', danger: true })) return;
         await api('/admin/card-clear', { method: 'POST', body: { id: u.id } });
-        toast(`${u.nickname}'s card was cleared`);
+        toast(`${u.name}’s card was cleared`);
         load();
       }) : null,
       action('Remove', 'btn-danger', async () => {
         if (!await ask({ title: `Remove ${u.name}?`, text: 'They are removed completely, and their card is deleted too.', yes: 'Remove', icon: 'trash', danger: true })) return;
         await api('/admin/user-delete', { method: 'POST', body: { id: u.id } });
-        toast(`${u.nickname} was removed`);
+        toast(`${u.name} was removed`);
         load();
       }),
     ),
@@ -192,7 +192,7 @@ $('#add-form').addEventListener('submit', async (ev) => {
     const id = $('#a-id').value;
     await api('/admin/users', {
       method: 'POST',
-      body: { email: id, adminId: id, name: $('#a-name').value, nickname: $('#a-nick').value, role },
+      body: { email: id, adminId: id, name: $('#a-name').value, role },
     });
     ev.target.reset();
     syncRole();

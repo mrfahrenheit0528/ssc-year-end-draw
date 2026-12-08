@@ -83,15 +83,14 @@
           </label>
           <label class="dark-label" id="a-id-label"><span id="a-id-text">CSPC email</span> <input class="dark-input" id="a-id" required placeholder="name@my.cspc.edu.ph"></label>
           <label class="dark-label">Full name <input class="dark-input" id="a-name" maxlength="80" required></label>
-          <label class="dark-label">Nickname <input class="dark-input" id="a-nick" maxlength="30" placeholder="Defaults to first name"></label>
           <p id="a-err" class="error" role="alert" hidden></p>
           <div><button class="btn btn-primary" type="submit">Add</button></div>
         </form>
         <details class="import">
           <summary>Add many at once (paste CSV)</summary>
-          <p class="muted small">One per line: <code>email,name,nickname,role</code>. Nickname and role are optional. For admin accounts, put the admin ID instead of an email and <code>admin</code> as the role.</p>
+          <p class="muted small">One per line: <code>email,name,role</code>. Leave the role empty for officers. For admin accounts, put the admin ID instead of an email and <code>admin</code> as the role. Officers choose their own nickname when they make their card.</p>
           <form id="import-form">
-            <textarea class="dark-input" id="csv" rows="7" placeholder="juan.delacruz@my.cspc.edu.ph,Juan Dela Cruz,Juan&#10;maria.santos@my.cspc.edu.ph,Maria Santos,Mia"></textarea>
+            <textarea class="dark-input" id="csv" rows="7" placeholder="juan.delacruz@my.cspc.edu.ph,Juan Dela Cruz&#10;maria.santos@my.cspc.edu.ph,Maria Santos"></textarea>
             <p id="i-out" class="small" hidden></p>
             <button class="btn btn-ghost" type="submit">Import</button>
           </form>

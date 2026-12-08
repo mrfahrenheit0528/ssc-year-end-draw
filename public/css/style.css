@@ -140,6 +140,23 @@ code { background: rgba(255, 255, 255, .1); padding: .1em .4em; border-radius: 6
     radial-gradient(circle at 35% 32%, #fffdf3, #f3eacb 60%, #ddd0a6);
   box-shadow: 0 0 30px 6px rgba(255, 244, 210, .35), 0 0 110px 40px rgba(170, 195, 255, .14);
 }
+/* Santa, his sleigh and the reindeer fly across the sky every half minute, behind the hills. */
+.santa {
+  position: absolute; left: 0; top: 0; width: clamp(150px, 15vw, 250px); aspect-ratio: 470 / 140;
+  background: url(/img/santa.svg) center / contain no-repeat; opacity: 0;
+  filter: drop-shadow(0 0 10px rgba(255, 231, 160, .25));
+  animation: santa-fly 30s linear 1.5s infinite, santa-bob 2.2s ease-in-out infinite alternate;
+}
+/* Up from behind the hills on the left, over the title, then past the moon. */
+@keyframes santa-fly {
+  0% { transform: translate(-260px, 52vh) rotate(-14deg); opacity: 1; animation-timing-function: cubic-bezier(.3, .2, .6, 1); }
+  15% { transform: translate(24vw, 9vh) rotate(-6deg); opacity: 1; animation-timing-function: linear; }
+  27% { transform: translate(60vw, 4vh) rotate(0deg); opacity: 1; animation-timing-function: cubic-bezier(.4, 0, .7, .8); }
+  42% { transform: translate(105vw, 18vh) rotate(5deg); opacity: 1; }
+  42.01%, 100% { transform: translate(105vw, 18vh) rotate(5deg); opacity: 0; }
+}
+@keyframes santa-bob { from { translate: 0 -6px; } to { translate: 0 6px; } }
+@media (prefers-reduced-motion: reduce) { .santa { display: none; } }
 .scene > .nav { position: sticky; top: 0; z-index: 4; will-change: opacity; }
 /* The landscape. It sits above the heading, so the hills slide over the text while it fades. */
 .scene::after {
@@ -241,14 +258,17 @@ code { background: rgba(255, 255, 255, .1); padding: .1em .4em; border-radius: 6
   background: url(/img/drifts.svg) 0 0 / 600px 420px, linear-gradient(#f2f5f7 0, #e3ebf3 35%, #d2dfec 100%);
   padding: 1rem 0 4.5rem;
 }
-/* pines along both sides of the field */
+/* outdoor scenes along both sides of the field (skiers, a campfire, a pond, a cabin...).
+   They fade out toward the cards and at the bottom. */
 .snowfield::before, .snowfield::after {
   content: ''; position: absolute; top: 0; bottom: 0; pointer-events: none; z-index: 0;
-  width: 150px;
-  -webkit-mask-image: linear-gradient(#000 calc(100% - 120px), transparent); mask-image: linear-gradient(#000 calc(100% - 120px), transparent);
+  width: clamp(150px, calc(50vw - 560px), 380px);
+  -webkit-mask-image: linear-gradient(#000 calc(100% - 140px), transparent), linear-gradient(var(--fade-dir), transparent, #000 70px);
+  mask-image: linear-gradient(#000 calc(100% - 140px), transparent), linear-gradient(var(--fade-dir), transparent, #000 70px);
+  -webkit-mask-composite: source-in; mask-composite: intersect;
 }
-.snowfield::before { left: 0; background: url(/img/edge-left.svg) left top / 150px 640px repeat-y; }
-.snowfield::after { right: 0; background: url(/img/edge-right.svg) right 0 top 220px / 150px 640px repeat-y; }
+.snowfield::before { left: 0; --fade-dir: to left; background: url(/img/field-left.svg) left top / 380px 940px repeat-y; }
+.snowfield::after { right: 0; --fade-dir: to right; background: url(/img/field-right.svg) right top / 380px 940px repeat-y; }
 @media (max-width: 1260px) { .snowfield::before, .snowfield::after { display: none; } }
 
 .wall { position: relative; z-index: 1; max-width: 1200px; margin: 0 auto; padding: 2.5rem clamp(1rem, 4vw, 2.5rem) 0; }
@@ -509,6 +529,16 @@ button.envl:focus-visible { outline: 3px solid var(--gold); outline-offset: 6px;
 .opener { position: absolute; left: -8.14%; width: 116.28%; top: 20.34%; }
 .opener > .xcard-box { position: absolute; left: 7cqw; width: 86cqw; top: -24.44cqw; aspect-ratio: 5 / 7; z-index: 2; }
 .opener.opened > :not(.xcard-box) { visibility: hidden; }
+.opener-glow {
+  position: absolute; left: -35%; right: -35%; top: 10%; aspect-ratio: 1; z-index: -1; pointer-events: none; opacity: 0;
+  background: radial-gradient(closest-side, rgba(255, 226, 150, .55), rgba(255, 200, 110, .18) 55%, transparent);
+}
+.opener-spark {
+  position: absolute; width: 16px; height: 16px; z-index: 6; pointer-events: none; border-radius: 50%;
+  background: radial-gradient(circle, #fffdf2 0 22%, #ffd36b 40%, rgba(255, 211, 107, 0) 70%);
+  filter: drop-shadow(0 0 6px rgba(255, 214, 120, .9));
+}
+.opener-spark:nth-child(3n) { width: 10px; height: 10px; }
 
 /* ---------- card viewer & dialogs ---------- */
 dialog { color: var(--text); }

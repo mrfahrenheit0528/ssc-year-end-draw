@@ -187,10 +187,17 @@ function playOpening(stage, env, fromTile, extras) {
   // Positions inside the stage, in px. The card's resting place is the top of the stage.
   const envTop = env.offsetTop, envH = env.offsetHeight, cardH = card.offsetHeight;
   const tyIn = envTop + envH * 0.07;          // tucked inside the envelope
-  const tyOut = tyIn - cardH * 0.46;          // half way out
+  const tyOut = tyIn - cardH * 0.5;           // half way out
   const clip = (ty) => `inset(0 0 ${Math.max(0, ty + cardH - envTop - envH)}px 0)`; // hide what's below the envelope
-  const ease = 'cubic-bezier(.3, .7, .2, 1)';
+  const ease = 'cubic-bezier(.25, .8, .25, 1)';
   const at = (delay, duration, easing = ease, fill = 'forwards') => ({ delay, duration, easing, fill });
+
+  // a warm glow behind the envelope, and a burst of sparkles where the seal pops
+  const glow = h('span', { class: 'opener-glow' });
+  const sparks = Array.from({ length: 10 }, () => h('span', { class: 'opener-spark' }));
+  stage.prepend(glow);
+  stage.append(...sparks);
+  const sealX = env.offsetLeft + env.offsetWidth / 2, sealY = envTop + envH * 0.56;
 
   let t = 0;
   if (fromTile) {
@@ -198,28 +205,72 @@ function playOpening(stage, env, fromTile, extras) {
     const s = a.width / b.width;
     const dx = a.left + a.width / 2 - (b.left + b.width / 2);
     const dy = a.top + a.height / 2 - (b.top + b.height / 2);
-    stage.animate([{ transform: `translate(${dx}px, ${dy}px) scale(${s})` }, { transform: 'none' }], at(0, 520, ease, 'both'));
-    t = 560;
+    stage.animate([
+      { transform: `translate(${dx}px, ${dy}px) scale(${s})` },
+      { offset: 0.78, transform: 'scale(1.04) rotate(1deg)' },
+      { transform: 'none' },
+    ], at(0, 440, 'cubic-bezier(.3, .6, .3, 1)', 'both'));
+    t = 400;
   }
   const sealBase = 'translate(-50%, -50%) rotate(-8deg)';
-  seal.animate([{ transform: sealBase, opacity: 1 }, { transform: `${sealBase} scale(1.25)`, opacity: 0 }], at(t, 260, 'ease-in'));
+  seal.animate([
+    { transform: sealBase, opacity: 1 },
+    { offset: 0.35, transform: `${sealBase} scale(1.18)`, opacity: 1 },
+    { transform: `translate(-50%, -80%) rotate(25deg) scale(1.4)`, opacity: 0 },
+  ], at(t, 230, 'ease-out'));
+  sparks.forEach((el, i) => {
+    const a = (i / sparks.length) * Math.PI * 2 + Math.random() * 0.5, d = envH * (0.35 + Math.random() * 0.3);
+    el.style.left = sealX + 'px'; el.style.top = sealY + 'px';
+    el.animate([
+      { transform: 'translate(-50%, -50%) scale(.4)', opacity: 1 },
+      { offset: 0.55, opacity: 1 },
+      { transform: `translate(calc(-50% + ${Math.cos(a) * d}px), calc(-50% + ${Math.sin(a) * d}px)) scale(.8)`, opacity: 0 },
+    ], at(t + 60, 520 + Math.random() * 200, 'cubic-bezier(.1, .7, .3, 1)', 'both')).onfinish = () => el.remove();
+  });
+  glow.animate([{ opacity: 0, transform: 'scale(.6)' }, { offset: 0.4, opacity: 1, transform: 'scale(1)' }, { opacity: 0, transform: 'scale(1.15)' }],
+    at(t + 80, 1300, 'ease-out', 'both')).onfinish = () => glow.remove();
   // The flap: the outside folds up to edge-on, then the liner unfolds above the envelope,
   // behind the card.
-  flap.animate([{ zIndex: 4 }, { offset: 0.5, zIndex: 4 }, { offset: 0.5, zIndex: 1 }, { zIndex: 1 }], at(t + 180, 620, 'linear'));
-  flap.querySelector('.flap-out').animate([{ transform: 'rotateX(0deg)' }, { transform: 'rotateX(90deg)', opacity: 0 }], at(t + 180, 310, 'ease-in'));
-  flap.querySelector('.flap-in').animate([{ transform: 'rotateX(-90deg)', opacity: 1 }, { transform: 'rotateX(0deg)', opacity: 1 }], at(t + 490, 330, 'ease-out'));
+  const f0 = t + 90;
+  flap.animate([{ zIndex: 4 }, { offset: 0.47, zIndex: 4 }, { offset: 0.47, zIndex: 1 }, { zIndex: 1 }], at(f0, 380, 'linear'));
+  flap.querySelector('.flap-out').animate([{ transform: 'rotateX(0deg)' }, { transform: 'rotateX(90deg)', opacity: 0 }], at(f0, 180, 'ease-in'));
+  flap.querySelector('.flap-in').animate([{ transform: 'rotateX(-90deg)', opacity: 1 }, { offset: 0.75, transform: 'rotateX(8deg)', opacity: 1 }, { transform: 'rotateX(0deg)', opacity: 1 }], at(f0 + 180, 260, 'ease-out'));
+  // the card slides up out of the envelope...
+  const c0 = t + 380;
   card.animate([
     { transform: `translateY(${tyIn}px)`, clipPath: clip(tyIn) },
     { transform: `translateY(${tyOut}px)`, clipPath: clip(tyOut) },
-  ], at(t + 760, 700, ease, 'both'));
+  ], at(c0, 380, 'cubic-bezier(.3, .8, .4, 1)', 'both'));
+  // ...then rises to its place with a little settle while the envelope falls away
+  const c1 = c0 + 360;
   card.animate([
-    { transform: `translateY(${tyOut}px)`, clipPath: clip(tyOut) },
+    { transform: `translateY(${tyOut}px) scale(.96)`, clipPath: clip(tyOut) },
+    { offset: 0.7, transform: 'translateY(-6px) scale(1.012)', clipPath: 'inset(0 0 0 0)' },
     { transform: 'none', clipPath: 'inset(0 0 0 0)' },
-  ], at(t + 1500, 750));
+  ], at(c1, 560, 'cubic-bezier(.3, .7, .3, 1)'));
   for (const el of parts) {
-    el.animate([{ translate: '0 0', opacity: 1 }, { translate: `0 ${envH * 0.6}px`, opacity: 0 }], at(t + 1500, 650, 'ease-in'));
+    el.animate([{ translate: '0 0', rotate: '0deg', opacity: 1 }, { translate: `0 ${envH * 0.7}px`, rotate: '4deg', opacity: 0 }], at(c1, 440, 'cubic-bezier(.5, 0, .9, .5)'));
   }
-  for (const el of extras) el.animate([{ opacity: 0, translate: '0 8px' }, { opacity: 1, translate: '0 0' }], at(t + 1900, 450, ease, 'both'));
+  for (const el of extras) el.animate([{ opacity: 0, translate: '0 8px' }, { opacity: 1, translate: '0 0' }], at(c1 + 300, 350, ease, 'both'));
+
+  // A tap or key press while it plays jumps to the end.
+  const anims = [...stage.getAnimations({ subtree: true }), ...extras.flatMap((el) => el.getAnimations())];
+  const dlg = stage.closest('dialog');
+  const skip = (e) => {
+    if (anims.every((a) => a.playState === 'finished')) return stop();
+    e.preventDefault(); e.stopPropagation();
+    for (const a of anims) a.finish();
+    stop();
+    // the click that follows this tap must not close the dialog (a tap on the backdrop would)
+    const eat = (ev) => { ev.stopPropagation(); ev.preventDefault(); };
+    dlg.addEventListener('click', eat, { capture: true, once: true });
+    setTimeout(() => dlg.removeEventListener('click', eat, true), 600);
+  };
+  const stop = () => { dlg.removeEventListener('pointerdown', skip, true); dlg.removeEventListener('keydown', skipKey, true); };
+  const skipKey = (e) => { if (e.key === 'Enter' || e.key === ' ') skip(e); };
+  dlg.addEventListener('pointerdown', skip, true);
+  dlg.addEventListener('keydown', skipKey, true);
+  Promise.all(anims.map((a) => a.finished)).then(stop, stop);
 }
 
 for (const dlg of document.querySelectorAll('dialog')) {

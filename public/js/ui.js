@@ -139,7 +139,9 @@ export function googleLogo() {
 
 // Site header: brand on the left, the right side is filled in by each page.
 export function brand() {
-  return h('a', { class: 'brand', href: '/' }, icon('tree', 'brand-icon'), h('span', {}, 'Year-End Draw'));
+  return h('a', { class: 'brand', href: '/', 'aria-label': 'My Wishlist 2026, home' },
+    h('img', { class: 'brand-logo', src: '/img/ssc-logo.png', alt: '', width: '132', height: '144' }),
+    h('span', { class: 'brand-name' }, 'My Wishlist ', h('b', {}, '2026')));
 }
 
 // ---------- falling snow ----------

@@ -108,12 +108,17 @@ code { background: rgba(255, 255, 255, .1); padding: .1em .4em; border-radius: 6
   display: flex; align-items: center; justify-content: space-between; gap: 1rem;
   max-width: 1200px; margin: 0 auto; padding: 1.4rem clamp(1rem, 4vw, 2.5rem);
 }
-.brand { display: inline-flex; align-items: center; gap: .55rem; font-weight: 750; font-size: 1.12rem; text-decoration: none; letter-spacing: -.01em; }
-.brand-icon { width: 28px; height: 28px; color: #6fbf73; stroke-width: 1.6; }
+.brand { display: inline-flex; align-items: center; gap: .65rem; text-decoration: none; }
+.brand-logo { width: auto; height: 46px; filter: drop-shadow(0 2px 6px rgba(0, 0, 0, .35)); }
+.brand-name {
+  font-family: 'Last Christmas', var(--font); font-weight: 400; font-size: 2rem; line-height: 1; letter-spacing: 0;
+  color: #fff7e6; text-shadow: 0 0 14px rgba(255, 215, 140, .25); padding-top: .15em;
+}
+.brand-name b { font-family: 'Amore Christmas', var(--font); font-weight: 400; font-size: .62em; color: var(--gold); }
 .nav-actions { display: flex; align-items: center; gap: .5rem; }
 
 /* ---------- home: the night scene ---------- */
-.page-home { background: var(--snow); }
+.page-home { background: #c9d7e5; }
 .page-home #snow { z-index: 3; }
 .scene {
   position: relative; z-index: 2;
@@ -134,18 +139,22 @@ code { background: rgba(255, 255, 255, .1); padding: .1em .4em; border-radius: 6
     radial-gradient(circle at 35% 32%, #fffdf3, #f3eacb 60%, #ddd0a6);
   box-shadow: 0 0 30px 6px rgba(255, 244, 210, .35), 0 0 110px 40px rgba(170, 195, 255, .14);
 }
-.scene > .nav, .hero { position: relative; z-index: 1; }
+.scene > .nav { position: relative; z-index: 4; }
+/* The landscape. It sits above the heading, so the hills slide over the text while it fades. */
 .scene::after {
-  content: ''; position: absolute; left: 0; right: 0; bottom: 0; z-index: 0; pointer-events: none;
-  height: clamp(250px, 37vw, 540px);
+  content: ''; position: absolute; left: 0; right: 0; bottom: 0; z-index: 1; pointer-events: none;
+  height: clamp(300px, 40vw, 600px);
   background: url(/img/scene.svg) center bottom / cover no-repeat;
 }
-.hero { text-align: center; padding: clamp(.5rem, 3vw, 2rem) 1rem 0; }
-.hero > * { position: relative; z-index: 1; animation: rise .9s cubic-bezier(.2, .8, .2, 1) both; }
-.hero > :nth-child(2) { animation-delay: .08s; }
-.hero > :nth-child(3) { animation-delay: .16s; }
-.hero > :nth-child(4), .hero > :nth-child(5) { animation-delay: .24s; }
+.hero { position: relative; text-align: center; padding: clamp(.5rem, 3vw, 2rem) 1rem 0; }
+/* Stays where it is while the page scrolls (top is set by home.js), and fades out. */
+.hero-text { position: sticky; z-index: 0; will-change: opacity; }
+.hero-text > *, .hero > .fan, .hero > .hero-cta { animation: rise .9s cubic-bezier(.2, .8, .2, 1) both; }
+.hero-text > :nth-child(2) { animation-delay: .08s; }
+.hero-text > :nth-child(3) { animation-delay: .16s; }
+.hero-text > :nth-child(4), .hero-text > :nth-child(5) { animation-delay: .24s; }
 .hero > .fan { animation-delay: .36s; }
+.hero > .hero-cta { animation-delay: .46s; }
 @keyframes rise { from { opacity: 0; transform: translateY(14px); filter: blur(4px); } to { opacity: 1; transform: none; filter: none; } }
 .title {
   font-family: 'Last Christmas', var(--font); font-weight: 400; letter-spacing: 0;
@@ -170,51 +179,106 @@ code { background: rgba(255, 255, 255, .1); padding: .1em .4em; border-radius: 6
 .cd-done { font-family: 'Amore Christmas', var(--font); font-size: 2.4rem; color: var(--gold); }
 .party-date { color: rgba(240, 244, 255, .6); font-size: .92rem; margin-bottom: 2rem; }
 
-.fan { display: flex; justify-content: center; align-items: flex-end; height: clamp(190px, 30vw, 270px); margin-bottom: -2.5rem; }
+/* Sample cards, with the button right in front of them. */
+.fan { position: relative; z-index: 2; display: flex; justify-content: center; align-items: flex-end; height: clamp(190px, 30vw, 270px); }
 .fan .tile { width: clamp(140px, 20vw, 200px); flex: none; margin: 0 -1.8rem; transform-origin: 50% 100%; }
 .fan .tile:nth-child(1) { transform: rotate(-11deg) translateY(10px); }
 .fan .tile:nth-child(2) { z-index: 2; transform: translateY(-6px); }
 .fan .tile:nth-child(3) { transform: rotate(11deg) translateY(10px); }
+.xcard-skel { display: grid; gap: 4.5cqw; padding-top: 1cqw; }
+.xcard-skel span { height: 3.6cqw; border-radius: 2cqw; background: currentColor; opacity: .16; }
+.xcard-skel span:nth-child(1) { width: 82%; }
+.xcard-skel span:nth-child(2) { width: 64%; }
+.xcard-skel span:nth-child(3) { width: 74%; }
 
-/* ---------- home: snowfield + wall ---------- */
-.snowfield {
-  color: var(--snow-ink);
-  background: linear-gradient(var(--snow), #e4ebef);
-  padding: 4.2rem 0 3rem;
+.hero-cta {
+  position: relative; z-index: 3; display: grid; justify-items: center; gap: 1rem;
+  margin-top: -54px; padding: 0 1rem 2.6rem; will-change: opacity;
 }
-.hero-cta { display: grid; justify-items: center; gap: .9rem; padding: 0 1rem 1rem; }
-.cta-link { color: #5d6b64; font-size: .95rem; text-underline-offset: 3px; }
+.btn-festive {
+  position: relative; display: block; width: min(440px, 100%); padding: 0; text-decoration: none;
+  border-radius: 16px; isolation: isolate;
+  background: var(--grain), linear-gradient(180deg, #9e1d29 0%, #7a1019 55%, #5e0b13 100%);
+  background-size: 240px, auto; background-blend-mode: overlay, normal;
+  box-shadow: inset 0 0 0 1px rgba(255, 220, 150, .35), inset 0 0 0 5px #6a0d15, inset 0 0 0 6px rgba(227, 185, 100, .65),
+    inset 0 1px 0 7px rgba(255, 255, 255, .06), 0 16px 34px rgba(60, 5, 12, .45), 0 4px 0 #4a0910;
+  transition: transform .15s, box-shadow .15s;
+}
+.btn-festive::before {     /* the garland draped across the top */
+  content: ''; position: absolute; left: -14px; right: -14px; top: -26px; height: 58px; z-index: 2; pointer-events: none;
+  background: url(/img/garland.svg) center / 100% 100% no-repeat;
+  filter: drop-shadow(0 3px 3px rgba(0, 0, 0, .35));
+}
+.btn-festive::after {      /* a slow shine across the velvet */
+  content: ''; position: absolute; inset: 0; border-radius: inherit; z-index: 0; pointer-events: none;
+  background: linear-gradient(105deg, transparent 35%, rgba(255, 230, 180, .16) 48%, transparent 60%) -200% 0 / 200% 100% no-repeat;
+  animation: shine 5s ease-in-out infinite;
+}
+@keyframes shine { 0%, 55% { background-position: -200% 0; } 100% { background-position: 300% 0; } }
+.btn-festive-label {
+  position: relative; z-index: 1; display: flex; align-items: center; justify-content: center; gap: .6rem;
+  min-height: 64px; padding: 1.35rem 1.4rem .9rem;
+  font: 700 1.12rem var(--font); letter-spacing: .02em; color: #fff3d6;
+  text-shadow: 0 1px 0 rgba(0, 0, 0, .35);
+}
+.btn-festive-label .icon { color: var(--gold); }
+.btn-festive:hover { transform: translateY(-2px); }
+.btn-festive:active { transform: translateY(2px); box-shadow: inset 0 0 0 1px rgba(255, 220, 150, .35), inset 0 0 0 5px #6a0d15, inset 0 0 0 6px rgba(227, 185, 100, .65), 0 6px 16px rgba(60, 5, 12, .4), 0 1px 0 #4a0910; }
+.btn-festive:focus-visible { outline: 3px solid var(--gold); outline-offset: 4px; }
+.cta-link { color: #3f5168; font-size: .95rem; font-weight: 600; text-underline-offset: 3px; }
 
-.wall { max-width: 1200px; margin: 0 auto; padding: 2.5rem clamp(1rem, 4vw, 2.5rem) 0; }
+/* ---------- home: the snowfield under the scene, with the cards ---------- */
+.snowfield {
+  position: relative; color: var(--snow-ink);
+  background: url(/img/drifts.svg) 0 0 / 600px 420px, linear-gradient(#f2f5f7 0, #e3ebf3 35%, #d2dfec 100%);
+  padding: 1rem 0 3rem;
+}
+/* pines along both sides of the field */
+.snowfield::before, .snowfield::after {
+  content: ''; position: absolute; top: 0; bottom: 0; pointer-events: none; z-index: 0;
+  width: 150px;
+  -webkit-mask-image: linear-gradient(#000 calc(100% - 120px), transparent); mask-image: linear-gradient(#000 calc(100% - 120px), transparent);
+}
+.snowfield::before { left: 0; background: url(/img/edge-left.svg) left top / 150px 640px repeat-y; }
+.snowfield::after { right: 0; background: url(/img/edge-right.svg) right 0 top 220px / 150px 640px repeat-y; }
+@media (max-width: 1260px) { .snowfield::before, .snowfield::after { display: none; } }
+
+.wall { position: relative; z-index: 1; max-width: 1200px; margin: 0 auto; padding: 2.5rem clamp(1rem, 4vw, 2.5rem) 0; }
 .wall-head { display: flex; justify-content: space-between; align-items: flex-end; gap: 1rem 2rem; flex-wrap: wrap; margin-bottom: 1.8rem; }
 .wall-head h2 { margin: 0 0 .2rem; font-size: 1.7rem; }
-.wall-count { margin: 0; color: #66746d; }
-.wall-loading, .wall-empty { text-align: center; color: #66746d; padding: 2rem 0; }
+.wall-count { margin: 0; color: #5a6b7d; }
+.wall-loading, .wall-empty { text-align: center; color: #5a6b7d; padding: 2rem 0; }
 .search {
   display: flex; align-items: center; gap: .6rem; width: min(340px, 100%);
-  padding: 0 1rem; height: 48px; background: #fff; border: 1px solid #d6dfe3; border-radius: 999px; color: #7b8983;
+  padding: 0 1rem; height: 48px; background: #fff; border: 1px solid #d0dbe6; border-radius: 999px; color: #7b8983;
+  box-shadow: 0 6px 16px rgba(40, 60, 90, .08);
 }
 .search:focus-within { border-color: var(--gold); box-shadow: 0 0 0 4px rgba(227, 185, 100, .25); }
 .search input { flex: 1; min-width: 0; border: 0; outline: 0; font: inherit; color: var(--snow-ink); background: none; }
 
 .grid { display: grid; grid-template-columns: repeat(auto-fill, minmax(210px, 1fr)); gap: 2.4rem 1.8rem; }
-.pinned-row { margin-bottom: 2.6rem; padding-bottom: 2.4rem; border-bottom: 1px dashed #c9d4d9; }
+.pinned-row { margin-bottom: 2.6rem; padding-bottom: 2.4rem; border-bottom: 1px dashed #b9c8d8; }
 .pinned-label { display: flex; align-items: center; gap: .4rem; font-weight: 750; color: var(--red); margin-bottom: 1.2rem; }
 .grid-pinned { max-width: 300px; grid-template-columns: 1fr; }
-.waiting { margin: 2.5rem 0 0; color: #66746d; font-size: .95rem; text-align: center; }
+.waiting { margin: 2.5rem 0 0; color: #5a6b7d; font-size: .95rem; text-align: center; }
 .waiting b { color: var(--snow-ink); }
 
 .tile-wrap { position: relative; }
 .tile-wrap .tile, .tile-wrap .envl { width: 100%; }
+/* push-pin sticker in the corner */
 .pin {
-  position: absolute; top: -10px; right: 2px; z-index: 5;
-  display: grid; place-items: center; width: 40px; height: 40px;
-  color: #8a9792; background: #fff; border: 0; border-radius: 50%; cursor: pointer;
-  box-shadow: 0 4px 12px rgba(0, 0, 0, .18); transition: transform .15s, color .15s;
+  position: absolute; top: -20px; right: -12px; z-index: 5;
+  display: grid; place-items: center; width: 50px; height: 50px; padding: 0;
+  background: none; border: 0; cursor: pointer;
+  transition: transform .2s cubic-bezier(.2, .9, .3, 1.4);
 }
-.pin:hover { color: var(--red); transform: scale(1.08); }
-.pin .icon { width: 20px; height: 20px; }
-.pin.on { color: #fff; background: var(--red); transform: rotate(-20deg); }
+.pin-img { width: 46px; height: 46px; filter: grayscale(.9) brightness(1.15) drop-shadow(0 3px 4px rgba(20, 30, 40, .3)); opacity: .9; transition: filter .2s, opacity .2s; }
+.pin:hover { transform: scale(1.1) rotate(-6deg); }
+.pin:hover .pin-img { filter: drop-shadow(0 3px 4px rgba(20, 30, 40, .3)); opacity: 1; }
+.pin.on { transform: rotate(-14deg) translate(-4px, 6px); }
+.pin.on .pin-img { filter: drop-shadow(0 2px 2px rgba(20, 30, 40, .35)); opacity: 1; }
+.pin:focus-visible { outline: 3px solid var(--gold); outline-offset: 2px; border-radius: 50%; }
+.pin-small { width: 26px; height: 26px; margin: -6px 0; filter: drop-shadow(0 1px 2px rgba(0, 0, 0, .25)); }
 .chip-you {
   position: absolute; top: -8px; left: 4px; z-index: 5;
   padding: .2rem .65rem; font-size: .78rem; font-weight: 750; color: #fff; background: var(--snow-ink); border-radius: 999px;
@@ -593,6 +657,13 @@ select.dark-input option { color: #111; }
 
 /* ---------- footer & toasts ---------- */
 .footer { text-align: center; color: #7c8a84; font-size: .85rem; padding: 0 1rem 2.5rem; background: #e4ebef; }
+/* home: the field ends with a fence, lamp posts and a snowman */
+.page-home .footer {
+  position: relative; margin-top: -1px;
+  padding: clamp(170px, 18vw, 270px) 1rem 1.4rem;
+  background: url(/img/ground.svg) center bottom / cover no-repeat, #d2dfec;
+  color: #3f5168; font-size: .9rem; font-weight: 650; letter-spacing: .04em;
+}
 #toasts { position: fixed; left: 50%; bottom: 1.4rem; transform: translateX(-50%); z-index: 100; display: grid; gap: .5rem; width: min(420px, calc(100% - 2rem)); }
 .toast { background: #1d2b25; color: #fff; padding: .85rem 1.1rem; border-radius: 12px; box-shadow: 0 12px 30px rgba(0, 0, 0, .35); font-weight: 550; transition: opacity .4s, transform .4s; }
 .toast-ok { background: #24573c; }
@@ -602,7 +673,13 @@ select.dark-input option { color: #111; }
 @media (max-width: 640px) {
   .nav { padding: 1rem; }
   .moon { top: 70px; right: 5%; width: 34px; }
-  .brand span { font-size: 1rem; }
+  .brand-logo { height: 38px; }
+  .brand-name { font-size: 1.6rem; }
+  .snowfield::before, .snowfield::after { display: none; }
+  .hero-cta { margin-top: -46px; }
+  .pin { top: -16px; right: -8px; width: 44px; height: 44px; }
+  .pin-img { width: 40px; height: 40px; }
+  .page-home .footer { background-position: 36% bottom, 0 0; }
   .cd-unit { min-width: 62px; }
   .cd-unit b { font-size: 2rem; }
   .grid { grid-template-columns: repeat(2, 1fr); gap: 1.8rem .9rem; }

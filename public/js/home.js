@@ -8,16 +8,12 @@ const [data, me] = await Promise.all([api('/wishlists'), getMe()]);
 const member = me?.role === 'member' ? me : null;
 
 // ---------- header ----------
+// Guests sign in from the link under the big button; signed-in officers edit from the button.
 const actions = h('div', { class: 'nav-actions' });
 if (member) {
-  actions.append(
-    h('a', { class: 'pill', href: '/decorate' }, icon('edit'), member.cardDone ? 'My wishlist' : 'Write my wishlist'),
-    h('button', { class: 'pill pill-icon', type: 'button', title: 'Sign out', 'aria-label': 'Sign out', onclick: () => logout() }, icon('logout')),
-  );
+  actions.append(h('button', { class: 'icon-btn', type: 'button', title: 'Sign out', 'aria-label': 'Sign out', onclick: () => logout() }, icon('logout')));
 } else if (me?.role === 'admin') {
   actions.append(h('a', { class: 'pill', href: '/admin' }, 'Admin panel'));
-} else {
-  actions.append(h('a', { class: 'pill pill-icon', href: signInUrl('/'), title: 'Sign in', 'aria-label': 'Sign in' }, icon('user')));
 }
 $('#nav').replaceChildren(brand(), actions);
 
@@ -26,21 +22,40 @@ countdown($('#countdown'), data.partyAt);
 $('#party-date').textContent = fmtDate(data.partyAt);
 
 const done = data.people.filter((p) => p.done);
+// Decorative sample cards behind the button: made-up names, blank lines instead of wishes.
 const samples = [
-  { nickname: 'Merry', items: ['Hot cocoa', 'Fuzzy socks'], design: { ...DEFAULT_DESIGN, card: 'snowfall', envelope: 'pine', seal: 'snowflake', color: 'navy', font: 'script' } },
-  { nickname: 'Your card', items: ['Your wishes'], design: DEFAULT_DESIGN },
-  { nickname: 'Joy', items: ['A good book'], design: { ...DEFAULT_DESIGN, card: 'midnight', envelope: 'gold', seal: 'bell', color: 'gold', font: 'elegant' } },
+  { nickname: 'Merry', design: { ...DEFAULT_DESIGN, card: 'snowfall', font: 'script', color: 'navy', envelope: 'airmail', seal: 'snowflake' } },
+  { nickname: 'Noel', design: { ...DEFAULT_DESIGN, card: 'kraft', font: 'typewriter', color: 'cocoa', envelope: 'kraft', seal: 'holly' } },
+  { nickname: 'Joy', design: { ...DEFAULT_DESIGN, card: 'midnight', font: 'elegant', color: 'gold', envelope: 'starry', seal: 'bell' } },
 ];
-const fanCards = [...done].sort(() => Math.random() - 0.5).slice(0, 3);
-while (fanCards.length < 3) fanCards.push(samples[fanCards.length]);
-$('#fan').replaceChildren(...fanCards.map((p) => renderTile(p)));
+$('#fan').replaceChildren(...samples.map((p) => renderTile(p, { skeleton: true })));
 
 const cta = $('#cta');
-if (member?.cardDone) {
-  cta.append(h('a', { class: 'btn btn-primary btn-wide', href: '/decorate' }, 'Edit my wishlist', icon('arrowRight')));
-} else {
-  cta.append(h('a', { class: 'btn btn-primary btn-wide', href: '/decorate' }, 'Write my wishlist', icon('arrowRight')));
-  if (!member) cta.append(h('a', { class: 'cta-link', href: signInUrl('/') }, 'Already wrote yours? Sign in'));
+cta.append(h('a', { class: 'btn-festive', href: '/decorate' },
+  h('span', { class: 'btn-festive-label' }, member?.cardDone ? 'Edit my wishlist' : 'Write my wishlist', icon('arrowRight'))));
+if (!member) cta.append(h('a', { class: 'cta-link', href: signInUrl('/') }, 'Already wrote yours? Sign in'));
+
+// ---------- scrolling: the heading stays put and fades; the button fades near the top ----------
+{
+  const hero = $('#hero');
+  const text = $('#hero-text');
+  const place = () => {
+    // Stick exactly where it starts, so it doesn't move while the scene scrolls over it.
+    const start = hero.getBoundingClientRect().top + scrollY + parseFloat(getComputedStyle(hero).paddingTop);
+    text.style.top = `${start}px`;
+  };
+  let queued = false;
+  const update = () => {
+    queued = false;
+    const fadeText = Math.min(1, scrollY / (text.offsetHeight * 1.1));
+    text.style.opacity = String(1 - fadeText);
+    const top = cta.getBoundingClientRect().top;
+    cta.style.opacity = String(Math.max(0, Math.min(1, (top - 10) / 170)));
+  };
+  addEventListener('scroll', () => { if (!queued) { queued = true; requestAnimationFrame(update); } }, { passive: true });
+  addEventListener('resize', () => { place(); update(); });
+  place();
+  update();
 }
 
 // ---------- pin: the officer you drew (saved only on this device) ----------
@@ -57,6 +72,8 @@ function togglePin(p) {
   }
   renderWall();
 }
+
+const pinImg = (cls = 'pin-img') => h('img', { class: cls, src: '/img/pin.svg', alt: '', draggable: 'false' });
 
 // ---------- the wall of cards ----------
 let query = '';
@@ -77,7 +94,7 @@ function tileFor(p, i = 0) {
       'aria-label': pinned ? `Unpin ${p.nickname}` : `Pin ${p.nickname} as the officer I drew`,
       'aria-pressed': String(pinned),
       onclick: () => togglePin(p),
-    }, icon('pin')));
+    }, pinImg()));
   }
   return wrap;
 }
@@ -105,10 +122,10 @@ function renderWall() {
     h('div', { class: 'wall-head' },
       h('div', {},
         h('h2', {}, 'The officers’ cards'),
-        h('p', { class: 'wall-count' }, `${done.length} of ${data.people.length} officers have shared their wishlist`)),
+        h('p', { class: 'wall-count' }, done.length === 1 ? '1 wishlist so far' : `${done.length} wishlists so far`)),
       search),
     pinnedP ? h('div', { class: 'pinned-row' },
-      h('p', { class: 'pinned-label' }, icon('pin'), 'The officer you drew'),
+      h('p', { class: 'pinned-label' }, pinImg('pin-small'), 'The officer you drew'),
       h('div', { class: 'grid grid-pinned' }, tileFor(pinnedP))) : null,
     rest.length ? grid : h('div', { class: 'wall-empty' }, 'No wishlists yet. Be the first to write yours!'),
     none,
@@ -137,7 +154,7 @@ function openViewer(p, fromTile) {
       : h('button', {
         class: 'pill pill-light' + (pinned ? ' on' : ''), type: 'button',
         onclick: () => { togglePin(p); dlg.close(); },
-      }, icon('pin'), pinned ? 'Unpin' : 'Pin as the officer I drew'));
+      }, pinImg('pin-small'), pinned ? 'Unpin' : 'Pin as the officer I drew'));
   dlg.replaceChildren(closeBtn, stage, actions);
   dlg.showModal();
 

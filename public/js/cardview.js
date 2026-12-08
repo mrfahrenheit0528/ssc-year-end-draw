@@ -88,7 +88,9 @@ export function renderCard(person, opts = {}) {
   card.append(...[
     h('div', { class: 'xcard-nick' }, person.nickname || 'Your nickname'),
     opts.nameOnly ? null : h('div', { class: 'xcard-label' }, 'Wishlist'),
-    opts.nameOnly ? null : items.length
+    opts.nameOnly ? null : opts.skeleton
+      ? h('div', { class: 'xcard-skel', 'aria-hidden': 'true' }, h('span'), h('span'), h('span'))
+      : items.length
       ? h('ol', { class: 'xcard-items' }, items.slice(0, opts.maxItems || 5).map((i) => h('li', {}, i)))
       : h('p', { class: 'xcard-empty' }, opts.emptyText || 'Your wishes go here'),
     !opts.nameOnly && person.notes && !opts.hideNotes ? h('p', { class: 'xcard-notes' }, person.notes) : null,
@@ -104,7 +106,7 @@ export function renderTile(person, opts = {}) {
   tile.append(...[
     h('span', { class: 'env-back' }),
     h('span', { class: 'env-flap' }),
-    opts.empty ? null : renderCard(person, { maxItems: 3, hideNotes: true, nameOnly: opts.nameOnly }),
+    opts.empty ? null : renderCard(person, { maxItems: 3, hideNotes: true, nameOnly: opts.nameOnly, skeleton: opts.skeleton }),
     h('span', { class: 'env-front' }),
     sealImg(d.seal, person.nickname),
   ].filter(Boolean));

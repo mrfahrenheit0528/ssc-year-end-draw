@@ -9,6 +9,14 @@ export const CARDS = [
   { id: 'gingham', name: 'Gingham' },
   { id: 'midnight', name: 'Midnight' },
   { id: 'kraft', name: 'Kraft' },
+  { id: 'gingerbread', name: 'Gingerbread' },
+  { id: 'peppermint', name: 'Peppermint' },
+  { id: 'evergreen', name: 'Evergreen' },
+  { id: 'ornaments', name: 'Ornaments' },
+  { id: 'lights', name: 'Twinkle lights' },
+  { id: 'nordic', name: 'Nordic knit' },
+  { id: 'goldfoil', name: 'Gold foil' },
+  { id: 'poinsettia', name: 'Poinsettia' },
 ];
 
 export const ENVELOPES = [

@@ -27,6 +27,16 @@ export const ENVELOPES = [
   { id: 'airmail', name: 'Airmail' },
   { id: 'gold', name: 'Gold foil' },
   { id: 'plaid', name: 'Plaid' },
+  { id: 'santa', name: 'Santa’s suit' },
+  { id: 'giftwrap', name: 'Gift wrap' },
+  { id: 'sweater', name: 'Christmas sweater' },
+  { id: 'village', name: 'Snowy village' },
+  { id: 'aurora', name: 'Northern lights' },
+  { id: 'frost', name: 'Frosted glass' },
+  { id: 'holly', name: 'Holly' },
+  { id: 'gingerbread', name: 'Gingerbread' },
+  { id: 'candy', name: 'Candy cane' },
+  { id: 'velvet', name: 'Velvet damask' },
 ];
 
 export const SEALS = [

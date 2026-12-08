@@ -19,7 +19,7 @@ const PORT = Number(process.env.PORT || 3000);
 const HOST = process.env.HOST || '127.0.0.1';
 const SECURE = process.env.COOKIE_SECURE === '1';
 const DEFAULT_PASSWORD = process.env.DEFAULT_PASSWORD || '';
-const PARTY_AT = process.env.PARTY_AT || '2026-12-19T18:00:00+08:00';
+const PARTY_AT = process.env.PARTY_AT || '2026-12-19T15:00:00+08:00';
 const PUBLIC_URL = (process.env.PUBLIC_URL || `http://localhost:${PORT}`).replace(/\/+$/, '');
 const GOOGLE_CLIENT_ID = process.env.GOOGLE_CLIENT_ID || '';
 const GOOGLE_CLIENT_SECRET = process.env.GOOGLE_CLIENT_SECRET || '';
@@ -30,7 +30,7 @@ const DEV_LOGIN = process.env.DEV_LOGIN === '1' && !GOOGLE_CLIENT_ID && LOOPBACK
 const SESSION_MS = 30 * 24 * 3600 * 1000;
 
 if (Number.isNaN(Date.parse(PARTY_AT))) {
-  console.error('PARTY_AT in the .env file is not a valid date, e.g. 2026-12-19T18:00:00+08:00');
+  console.error('PARTY_AT in the .env file is not a valid date, e.g. 2026-12-19T15:00:00+08:00');
   process.exit(1);
 }
 if (DEFAULT_PASSWORD.length < 6) {
@@ -392,7 +392,7 @@ route('POST', '/api/admin/user-delete', { auth: 'admin' }, ({ user, body }) => {
 const TYPES = {
   '.html': 'text/html; charset=utf-8', '.css': 'text/css; charset=utf-8',
   '.js': 'text/javascript; charset=utf-8', '.svg': 'image/svg+xml', '.png': 'image/png',
-  '.ico': 'image/x-icon', '.woff2': 'font/woff2', '.txt': 'text/plain; charset=utf-8', '.webmanifest': 'application/manifest+json',
+  '.ico': 'image/x-icon', '.woff2': 'font/woff2', '.otf': 'font/otf', '.txt': 'text/plain; charset=utf-8', '.webmanifest': 'application/manifest+json',
 };
 
 async function serveStatic(req, res, pathname) {

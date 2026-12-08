@@ -6,3 +6,7 @@
 @font-face { font-family: 'Fredoka'; font-style: normal; font-weight: 600; font-display: swap; src: url(/fonts/fredoka.woff2) format('woff2'); }
 @font-face { font-family: 'Playfair Display'; font-style: italic; font-weight: 700; font-display: swap; src: url(/fonts/playfair-display.woff2) format('woff2'); }
 @font-face { font-family: 'Special Elite'; font-style: normal; font-weight: 400; font-display: swap; src: url(/fonts/special-elite.woff2) format('woff2'); }
+/* Display fonts supplied by the council (see public/fonts/LICENSE.txt). */
+@font-face { font-family: 'Last Christmas'; font-style: normal; font-weight: 400; font-display: swap; src: url(/fonts/last-christmas.otf) format('opentype');
+  unicode-range: U+0020-002F, U+003A-007E, U+00A0-00FF, U+2018-201D; } /* no digits: they are watermarked in this edition */
+@font-face { font-family: 'Amore Christmas'; font-style: normal; font-weight: 400; font-display: swap; src: url(/fonts/amore-christmas.otf) format('opentype'); }

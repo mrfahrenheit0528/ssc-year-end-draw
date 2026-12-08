@@ -109,6 +109,7 @@ const ICON_PATHS = {
   shield: '<path d="M12 3l7 3v6c0 4.5-3 7.6-7 9-4-1.4-7-4.5-7-9V6z"/><path d="M9 12l2 2 4-4"/>',
   edit: '<path d="M4 20h4L19 9l-4-4L4 16z"/><path d="M13.5 6.5l4 4"/>',
   logout: '<path d="M15 4h3a2 2 0 0 1 2 2v12a2 2 0 0 1-2 2h-3"/><path d="M10 17l-5-5 5-5M5 12h11"/>',
+  user: '<circle cx="12" cy="8" r="4"/><path d="M4 21c0-4.4 3.6-7.5 8-7.5s8 3.1 8 7.5"/>',
   pin: '<path d="M9 3.5h6l-.9 5.6 3.4 3.4v2H6.5v-2l3.4-3.4z" fill="currentColor"/><path d="M12 14.5V21"/>',
   tree: '<path d="M12 2.5l4.5 6h-2.5l4 5.5h-3l3.5 5H5.5l3.5-5h-3l4-5.5H7.5z" fill="currentColor" stroke="none"/><path d="M12 19v3"/>',
 };

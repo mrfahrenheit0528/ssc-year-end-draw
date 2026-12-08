@@ -11,4 +11,9 @@ Apache License 2.0 (https://www.apache.org/licenses/LICENSE-2.0)
   mountains-of-christmas.woff2   Mountains of Christmas, Copyright Tart Workshop
   special-elite.woff2            Special Elite, Copyright Astigmatic
 
-The fonts are unmodified apart from subsetting to Latin characters.
+The fonts above are unmodified apart from subsetting to Latin characters.
+
+Supplied by the council (NOT open-licensed; check each font's own terms before reuse):
+  last-christmas.otf       Last Christmas (personal-use edition; its digits are watermarked, so the
+                           site never uses it for digits)
+  amore-christmas.otf      Amore Christmas, (c) Keithzo 2025, https://keithzo.com

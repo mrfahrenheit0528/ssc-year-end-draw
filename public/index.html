@@ -4,30 +4,34 @@
   <meta charset="utf-8">
   <meta name="viewport" content="width=device-width, initial-scale=1">
   <meta name="robots" content="noindex, nofollow">
-  <title>Year-End Draw 2026 · SSC</title>
+  <title>My Wishlist 2026 · SSC</title>
   <link rel="icon" href="/favicon.svg" type="image/svg+xml">
   <link rel="stylesheet" href="/css/fonts.css">
   <link rel="stylesheet" href="/css/style.css">
   <script type="module" src="/js/home.js"></script>
 </head>
-<body class="page">
+<body class="page page-home">
   <canvas id="snow" aria-hidden="true"></canvas>
-  <header class="nav" id="nav"></header>
 
-  <main>
+  <div class="scene">
+    <div class="sky" aria-hidden="true"><span class="moon"></span></div>
+    <header class="nav" id="nav"></header>
+
     <section class="hero">
       <p class="eyebrow">Supreme Student Council · CSPC</p>
-      <h1>Year-End Draw 2026</h1>
-      <p class="hero-sub">Every officer’s wishlist, sealed in an envelope they designed. Drew someone at the party? Find their card below.</p>
-      <div class="countdown" id="countdown" aria-label="Time until the party"></div>
+      <h1 class="title">My Wishlist <span>2026</span></h1>
+      <p class="hero-sub">Everyone’s wishlist, sealed in an envelope they personalized. Already drew someone? Find their card below.</p>
+      <div class="countdown" id="countdown" aria-label="Time until the event"></div>
       <p class="party-date" id="party-date"></p>
       <div class="fan" id="fan" aria-hidden="true"></div>
     </section>
+  </div>
 
+  <main>
     <section class="snowfield">
       <div class="hero-cta" id="cta"></div>
       <div class="wall" id="wall">
-        <p class="wall-loading">Loading cards…</p>
+        <p class="wall-loading">Loading wishlists…</p>
       </div>
     </section>
   </main>

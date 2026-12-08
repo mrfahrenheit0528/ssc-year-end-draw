@@ -110,3 +110,36 @@ export function renderTile(person, opts = {}) {
   ].filter(Boolean));
   return tile;
 }
+
+// ---------- the closed envelope, with the nickname written on a label ----------
+// Layers, bottom to top: back (inside of the envelope), [card], front pocket, flap, seal, label.
+// The flap has two faces so it shows the liner when it opens.
+const isLight = (hex) => {
+  const n = parseInt(hex.slice(1), 16);
+  return 0.299 * (n >> 16) + 0.587 * ((n >> 8) & 255) + 0.114 * (n & 255) > 190;
+};
+export function renderEnvelope(person, opts = {}) {
+  const d = person.design;
+  const font = find('font', d.font);
+  const color = find('color', d.color);
+  const env = h(opts.button ? 'button' : 'div', {
+    class: `envl env-${d.envelope}` + (opts.className ? ' ' + opts.className : ''),
+    type: opts.button ? 'button' : null,
+  });
+  const label = h('span', { class: 'envl-label' + (isLight(color.hex) ? ' is-dark' : '') },
+    h('span', { class: 'envl-name' }, person.nickname));
+  label.style.setProperty('--nick-font', font.family);
+  label.style.setProperty('--nick-scale', font.scale);
+  label.style.setProperty('--nick-color', color.hex);
+  env.append(...[
+    h('span', { class: 'envl-back' }),
+    opts.card ? renderCard(person) : null,
+    h('span', { class: 'envl-front' }),
+    h('span', { class: 'envl-flap' },
+      h('span', { class: 'flap-out' }, h('span', { class: 'flap-shadow' }), h('span', { class: 'flap-face' })),
+      h('span', { class: 'flap-in' })),
+    sealImg(d.seal, person.nickname, 'envl-seal'),
+    label,
+  ].filter(Boolean));
+  return env;
+}

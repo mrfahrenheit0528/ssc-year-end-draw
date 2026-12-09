@@ -91,34 +91,59 @@ PUBLIC_URL=https://ssc-yearend.duckdns.org
 ## 6. Put the app on the server
 
 ```bash
+sudo apt install -y git
 sudo useradd --system --create-home --home-dir /opt/yearend yearend
-# copy the project there, e.g. with git clone, or scp from your PC:
-#   scp -i your-key.key -r ssc-year-end ubuntu@YOUR_IP:/tmp/
-sudo cp -r /tmp/ssc-year-end/. /opt/yearend/
-sudo chown -R yearend:yearend /opt/yearend
-cd /opt/yearend
+sudo -u yearend git clone https://github.com/mrfahrenheit0528/ssc-year-end-draw.git /opt/yearend/app
+cd /opt/yearend/app
+sudo -u yearend mkdir -p data
 sudo -u yearend cp .env.example .env
-sudo -u yearend nano .env     # Google keys (step 5), PUBLIC_URL, DEFAULT_PASSWORD, PARTY_AT, and COOKIE_SECURE=1
+sudo -u yearend nano .env     # see the list below
+```
+
+In `.env` on the server:
+
+- `GOOGLE_CLIENT_ID` and `GOOGLE_CLIENT_SECRET`: the same keys as on your PC (step 5).
+- `PUBLIC_URL=https://ssc-yearend.duckdns.org`
+- `COOKIE_SECURE=1`
+- `DEFAULT_PASSWORD`: change it to something only the admins know.
+
+The music and the officer list are not in the GitHub repo (the songs are copyrighted; the list has emails). Copy them from your PC (run this on your PC, in the project folder):
+
+```bash
+scp -i your-key.key public/audio/*.mp3 members.csv ubuntu@YOUR_IP:/tmp/
+```
+
+Then on the server:
+
+```bash
+sudo mv /tmp/*.mp3 /opt/yearend/app/public/audio/
+sudo mv /tmp/members.csv /opt/yearend/app/
+sudo chown -R yearend:yearend /opt/yearend/app
+cd /opt/yearend/app
 sudo -u yearend npm run import -- members.csv
 ```
+
+The import adds the officers and the admin account. `members.csv` needs at least the `ADMIN,SSC Admin,admin` row (see `members.example.csv`); you can add the officers later on the admin page instead.
+
+Don't copy your PC's `.env` or `data/` folder: they point at localhost and hold your test cards.
 
 Create `/etc/systemd/system/yearend.service`:
 
 ```ini
 [Unit]
-Description=SSC Year-End Draw
+Description=SSC Wishlist 2026
 After=network.target
 
 [Service]
 User=yearend
-WorkingDirectory=/opt/yearend
+WorkingDirectory=/opt/yearend/app
 ExecStart=/usr/bin/node --env-file-if-exists=.env --disable-warning=ExperimentalWarning server/server.js
 Restart=always
 # privacy: don't keep the app's output in the system journal
 StandardOutput=null
 NoNewPrivileges=true
 ProtectSystem=strict
-ReadWritePaths=/opt/yearend/data
+ReadWritePaths=/opt/yearend/app/data
 PrivateTmp=true
 
 [Install]
@@ -159,7 +184,8 @@ Officers just open `https://ssc-yearend.duckdns.org`, decorate their card, and p
 ## Updating the app
 
 ```bash
-# copy new files in, then:
+cd /opt/yearend/app
+sudo -u yearend git pull
 sudo systemctl restart yearend
 ```
 
@@ -169,5 +195,5 @@ The server has officers' names, CSPC emails and wishlists. Under the Data Privac
 
 ```bash
 sudo systemctl stop yearend
-sudo rm /opt/yearend/data/yearend.db*
+sudo rm /opt/yearend/app/data/yearend.db*
 ```

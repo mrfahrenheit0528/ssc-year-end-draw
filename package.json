@@ -2,7 +2,7 @@
   "name": "ssc-yearend",
   "version": "1.0.0",
   "private": true,
-  "description": "SSC Year-End Draw: wishlist site for the council gift exchange",
+  "description": "SSC Wishlist 2026: wishlist site for the council gift exchange",
   "type": "module",
   "engines": { "node": ">=22.13" },
   "scripts": {

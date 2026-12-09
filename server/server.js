@@ -510,5 +510,5 @@ const server = http.createServer(async (req, res) => {
 });
 
 server.listen(PORT, HOST, () => {
-  console.log(`SSC Year-End Draw running at http://${HOST}:${PORT}` + (DEV_LOGIN ? '  (demo sign-in, not Google)' : ''));
+  console.log(`SSC Wishlist 2026 running at http://${HOST}:${PORT}` + (DEV_LOGIN ? '  (demo sign-in, not Google)' : ''));
 });

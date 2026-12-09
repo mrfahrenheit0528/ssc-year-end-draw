@@ -1111,3 +1111,13 @@ select.dark-input option { color: #111; }
 @media (prefers-reduced-motion: reduce) {
   *, *::before, *::after { animation: none !important; transition: none !important; }
 }
+
+/* ---------- privacy page (same glass card as sign-in, wider and left-aligned) ---------- */
+.privacy-card { width: min(680px, 100%); padding: 2.4rem clamp(1.3rem, 5vw, 2.6rem) 2rem; text-align: left; }
+.privacy-card .eyebrow, .privacy-card .signin-h, .privacy-card .signin-sub { text-align: center; }
+.privacy-card h2 { margin: 1.6rem 0 .5rem; font-size: 1.05rem; color: var(--gold); }
+.privacy-card p, .privacy-card li { color: rgba(240, 244, 255, .82); line-height: 1.6; }
+.privacy-card ul { margin: 0; padding-left: 1.2rem; display: grid; gap: .45rem; }
+.privacy-card b { color: #fff; }
+.privacy-card .signin-note { margin-top: 2rem; text-align: center; }
+.footer a, .signin-note a { color: inherit; }

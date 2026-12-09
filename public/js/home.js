@@ -1,6 +1,6 @@
 import { $, h, api, toast, fmtDate, countdown, getMe, confirmLogout, startSnow, icon, brand } from './ui.js';
 import { startMusic } from './music.js';
-import { renderTile, renderEnvelope } from './cardview.js';
+import { renderTile, renderEnvelope, fitCards } from './cardview.js';
 import { DEFAULT_DESIGN } from './designs.js';
 
 startSnow();
@@ -174,6 +174,8 @@ function openViewer(p, fromTile) {
       }, pinImg('pin-small'), pinned ? 'Unpin' : 'Pin as the officer I drew'));
   dlg.replaceChildren(closeBtn, stage, actions);
   dlg.showModal();
+  fitCards(stage);
+  document.fonts.ready.then(() => fitCards(stage)); // the nickname font may arrive a moment later
 
   if (reduceMotion) { env.classList.add('opened'); return; }
   if (fromTile) {

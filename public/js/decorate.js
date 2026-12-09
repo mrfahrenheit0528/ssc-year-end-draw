@@ -1,5 +1,5 @@
 import { $, h, api, toast, setBusy, getMe, startSnow, icon, googleLogo, signInUrl, brand } from './ui.js';
-import { renderCard, renderTile, sealImg } from './cardview.js';
+import { renderCard, renderTile, sealImg, fitCards } from './cardview.js';
 import { startMusic } from './music.js';
 import { CARDS, ENVELOPES, SEALS, FONTS, COLORS, DEFAULT_DESIGN, cleanDesign, tidyNickname, nicknameKey } from './designs.js';
 
@@ -67,6 +67,8 @@ function go(n) {
   $('#lights').replaceChildren(...STEPS.map((_, i) => h('li', { class: i < step ? 'on' : i === step ? 'on now' : '', title: STEP_NAMES[i] })));
   document.body.dataset.step = String(step);
   $('#flow').replaceChildren(...STEPS[step]().filter(Boolean));
+  fitCards($('#flow'));
+  document.fonts.ready.then(() => fitCards($('#flow'))); // fonts can change the sizes
   scrollTo({ top: 0 });
   $('#flow').querySelector('[autofocus]')?.focus();
 }
@@ -163,6 +165,7 @@ function picker({ key, list, preview, thumb, thumbClass = '' }) {
     const i = index();
     label.textContent = `${list[i].name} · ${i + 1} / ${list.length}`;
     stage.replaceChildren(preview());
+    fitCards(stage);
     [...strip.children].forEach((b, j) => { b.classList.toggle('on', j === i); b.setAttribute('aria-checked', String(j === i)); });
   };
   list.forEach((item, j) => {
@@ -200,6 +203,7 @@ function stepStyle() {
     const c = COLORS.find((x) => x.id === state.design.color);
     label.textContent = `${f.name} · ${c.name}`;
     stage.replaceChildren(cardPreview());
+    fitCards(stage);
     [...fonts.children].forEach((b) => { const on = b.dataset.id === f.id; b.classList.toggle('on', on); b.setAttribute('aria-checked', String(on)); });
     [...colors.children].forEach((b) => { const on = b.dataset.id === c.id; b.classList.toggle('on', on); b.setAttribute('aria-checked', String(on)); });
   };

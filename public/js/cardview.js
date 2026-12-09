@@ -120,6 +120,23 @@ export function renderCard(person, opts = {}) {
   return h('div', { class: 'xcard-box' }, card);
 }
 
+// Shrinks the writing on cards that are on the page until everything fits on the card
+// (a long wishlist would otherwise run off the bottom). Short wishlists keep the full size.
+export function fitCards(root) {
+  for (const card of root.querySelectorAll('.xcard')) {
+    if (!card.clientHeight) continue; // not laid out (hidden): nothing to measure
+    let lo = 0.4, hi = 1;
+    card.style.setProperty('--fit', '1');
+    if (card.scrollHeight <= card.clientHeight + 1) continue;
+    for (let i = 0; i < 7; i++) {   // binary search for the biggest size that fits
+      const mid = (lo + hi) / 2;
+      card.style.setProperty('--fit', mid.toFixed(3));
+      if (card.scrollHeight <= card.clientHeight + 1) lo = mid; else hi = mid;
+    }
+    card.style.setProperty('--fit', lo.toFixed(3));
+  }
+}
+
 // ---------- the card in its envelope ----------
 export function renderTile(person, opts = {}) {
   const d = person.design;

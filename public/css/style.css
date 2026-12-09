@@ -333,22 +333,22 @@ code { background: rgba(255, 255, 255, .1); padding: .1em .4em; border-radius: 6
 .xcard > * { position: relative; z-index: 1; }
 .xcard-nick {
   font-family: var(--nick-font); color: var(--nick-color);
-  font-size: calc(14cqw * var(--nick-scale)); line-height: 1.05; font-weight: 700;
-  text-align: center; overflow-wrap: anywhere; margin-bottom: 3cqw;
+  font-size: calc(14cqw * var(--nick-scale) * (.5 + var(--fit, 1) / 2)); line-height: 1.05; font-weight: 700;
+  text-align: center; overflow-wrap: anywhere; margin-bottom: calc(3cqw * var(--fit, 1));
 }
 .xcard-label {
   font: 700 3.3cqw var(--font); letter-spacing: .3em; text-transform: uppercase; text-align: center;
-  color: var(--accent); opacity: .75; margin-bottom: 5cqw;
+  color: var(--accent); opacity: .75; margin-bottom: calc(5cqw * var(--fit, 1));
   display: flex; align-items: center; gap: 3cqw;
 }
 .xcard-label::before, .xcard-label::after { content: ''; flex: 1; height: 1px; background: currentColor; opacity: .5; }
-.xcard-items { list-style: none; margin: 0; padding: 0; font: 500 5.4cqw/1.35 var(--font); }
-.xcard-items li { position: relative; padding-left: 5.5cqw; margin-bottom: 2.4cqw; overflow-wrap: anywhere; }
+.xcard-items { list-style: none; margin: 0; padding: 0; font: 500 calc(5.4cqw * var(--fit, 1))/1.35 var(--font); }
+.xcard-items li { position: relative; padding-left: 1.05em; margin-bottom: .45em; overflow-wrap: anywhere; }
 .xcard-items li::before { content: '✦'; position: absolute; left: 0; color: var(--accent); font-size: .8em; top: .1em; }
 .xcard-empty { font: italic 5cqw var(--font); opacity: .5; text-align: center; margin: 0; }
 .xcard-notes {
-  margin: 4cqw 0 0; padding-top: 4cqw; border-top: 1px dashed currentColor;
-  font: italic 4.6cqw/1.4 var(--font); opacity: .8; white-space: pre-wrap; overflow-wrap: anywhere;
+  margin: calc(4cqw * var(--fit, 1)) 0 0; padding-top: calc(4cqw * var(--fit, 1)); border-top: 1px dashed currentColor;
+  font: italic calc(4.6cqw * var(--fit, 1))/1.4 var(--font); opacity: .8; white-space: pre-wrap; overflow-wrap: anywhere;
 }
 
 /* Card designs */
@@ -659,7 +659,6 @@ dialog::backdrop { background: rgba(4, 14, 10, .72); backdrop-filter: blur(6px);
   width: min(400px, 82vw, calc((100dvh - 150px) * 5 / 7)); max-height: none; padding: 0; overflow: visible;
   background: none; border: 0;
 }
-.viewer .xcard { overflow: auto; }
 .viewer-actions { display: flex; justify-content: center; margin-top: 1.1rem; }
 .viewer .dlg-close { top: -52px; right: 0; color: #fff; }
 @keyframes pop { from { transform: scale(.92) translateY(20px); opacity: 0; } to { transform: none; opacity: 1; } }

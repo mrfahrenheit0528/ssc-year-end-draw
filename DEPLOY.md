@@ -67,7 +67,7 @@ Officers sign in with their `@my.cspc.edu.ph` Google account. For that, Google n
 1. Go to <https://console.cloud.google.com> and sign in with **any Google account** (a personal Gmail is fine; a school account may not be allowed to create projects).
 2. Create a project, for example `ssc-year-end`.
 3. **APIs & Services → OAuth consent screen** (also called "Google Auth Platform"):
-   - App name: `SSC Year-End Draw`. Fill in a support email and a developer contact email.
+   - App name: `SSC Wishlist 2026`. Fill in a support email and a developer contact email. Leave the logo empty: uploading one makes Google review the app first, which takes days.
    - Audience / user type: **External**.
    - Scopes: you don't need to add any. The site only asks for `openid`, `email` and `profile`, which need no Google review.
    - Under **Audience**, press **Publish app** (status "In production"). Otherwise only the test users you list can sign in.

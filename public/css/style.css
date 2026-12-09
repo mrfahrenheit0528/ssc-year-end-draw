@@ -1133,6 +1133,9 @@ select.dark-input option { color: #111; }
   .page-home .footer { background-image: url(/img/ground-still.svg); }
   .santa { background-image: url(/img/santa-still.svg); filter: none; }
   .btn-festive::after { animation: none; }
+  /* the intro fade-in, without the blur: blurring a moving element is redrawn every frame,
+     while fading and sliding are done by the graphics chip almost for free */
+  @keyframes rise { from { opacity: 0; transform: translateY(14px); } to { opacity: 1; transform: none; } }
   /* the film grain is blended over the whole screen; on phones keep only the soft edge fade */
   body::after { background: radial-gradient(130% 100% at 50% 40%, transparent 60%, rgba(0, 0, 0, .22)); mix-blend-mode: normal; opacity: 1; }
 }

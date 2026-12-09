@@ -32,7 +32,7 @@ body {
   background: var(--noise), radial-gradient(120% 70% at 50% 0%, #163a29 0%, var(--bg) 60%) fixed, var(--bg);
   -webkit-font-smoothing: antialiased;
 }
-#snow { position: fixed; inset: 0; width: 100%; height: 100%; pointer-events: none; z-index: 0; }
+#snow { position: fixed; top: 0; left: 0; width: 100%; height: 100%; pointer-events: none; z-index: 0; }
 /* Texture over everything: a fine grain plus a soft fade at the edges of the screen. */
 body::after {
   content: ''; position: fixed; inset: 0; z-index: 90; pointer-events: none;
@@ -1121,3 +1121,18 @@ select.dark-input option { color: #111; }
 .privacy-card b { color: #fff; }
 .privacy-card .signin-note { margin-top: 2rem; text-align: center; }
 .footer a, .signin-note a { color: inherit; }
+
+/* ---------- phones and tablets: same look, less work for the graphics chip ----------
+   The SVG art has small twinkle/hop animations inside it. A background image that animates is
+   redrawn in full on every frame, which budget phones can't keep up with, so touch screens get
+   still copies (the -still files are the same art with animations off). */
+@media (hover: none) and (pointer: coarse) {
+  .sky::before, .flow-sky::before { background-image: url(/img/stars-still.svg); }
+  .scene::after, .flow-land { background-image: url(/img/scene-still.svg); }
+  .btn-festive::before { background-image: url(/img/garland-still.svg); }
+  .page-home .footer { background-image: url(/img/ground-still.svg); }
+  .santa { background-image: url(/img/santa-still.svg); filter: none; }
+  .btn-festive::after { animation: none; }
+  /* the film grain is blended over the whole screen; on phones keep only the soft edge fade */
+  body::after { background: radial-gradient(130% 100% at 50% 40%, transparent 60%, rgba(0, 0, 0, .22)); mix-blend-mode: normal; opacity: 1; }
+}

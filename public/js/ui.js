@@ -183,32 +183,44 @@ export function startSnow() {
   if (!canvas) return;
   const ctx = canvas.getContext('2d');
   const reduce = matchMedia('(prefers-reduced-motion: reduce)').matches;
-  let w, hgt, flakes;
+  // Soft dots don't need a phone's full 3x resolution; 1.5x looks the same and is 4x less to draw.
+  const dpr = Math.min(devicePixelRatio || 1, 1.5);
+  let w = 0, hgt = 0, cssW = 0, flakes = [];
   const resize = () => {
-    w = canvas.width = innerWidth * devicePixelRatio;
-    hgt = canvas.height = innerHeight * devicePixelRatio;
+    // Phones change the height while scrolling (the address bar slides away). Rebuilding the
+    // canvas then is slow and makes the snow jump, so only the width starts the snow over;
+    // the canvas just grows to the tallest height seen.
+    const newH = Math.round(innerHeight * dpr);
+    if (innerWidth === cssW && newH <= hgt) return;
+    const rebuild = innerWidth !== cssW;
+    cssW = innerWidth;
+    w = canvas.width = Math.round(innerWidth * dpr);
+    hgt = canvas.height = Math.max(newH, rebuild ? 0 : hgt);
+    canvas.style.height = hgt / dpr + 'px'; // may be taller than the screen; the rest is just off-screen
+    if (!rebuild) return;
     const n = Math.min(90, Math.round(innerWidth / 16));
     flakes = Array.from({ length: n }, () => ({
       x: Math.random() * w, y: Math.random() * hgt,
-      r: (Math.random() * 1.6 + 0.6) * devicePixelRatio,
-      s: (Math.random() * 0.6 + 0.3) * devicePixelRatio,
+      r: (Math.random() * 1.6 + 0.6) * dpr,
+      s: (Math.random() * 0.6 + 0.3) * dpr,
       d: Math.random() * Math.PI * 2,
     }));
   };
   const draw = () => {
     ctx.clearRect(0, 0, w, hgt);
     ctx.fillStyle = 'rgba(255,255,255,0.55)';
+    ctx.beginPath(); // one path for all the flakes: one fill instead of 90
     for (const f of flakes) {
-      ctx.beginPath();
+      ctx.moveTo(f.x + f.r, f.y);
       ctx.arc(f.x, f.y, f.r, 0, Math.PI * 2);
-      ctx.fill();
       if (!reduce) {
         f.d += 0.01;
         f.y += f.s;
-        f.x += Math.sin(f.d) * 0.4 * devicePixelRatio;
+        f.x += Math.sin(f.d) * 0.4 * dpr;
         if (f.y > hgt + 5) { f.y = -5; f.x = Math.random() * w; }
       }
     }
+    ctx.fill();
     if (!reduce) requestAnimationFrame(draw);
   };
   addEventListener('resize', () => { resize(); if (reduce) draw(); });

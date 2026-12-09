@@ -125,13 +125,20 @@ export function renderCard(person, opts = {}) {
 export function fitCards(root) {
   for (const card of root.querySelectorAll('.xcard')) {
     if (!card.clientHeight) continue; // not laid out (hidden): nothing to measure
+    // Where the writing must end: above the bottom padding (where some cards draw a border or band).
+    // Measured from the last line itself, since browsers disagree on what scrollHeight includes.
+    const limit = card.clientHeight - parseFloat(getComputedStyle(card).paddingBottom);
+    const fits = () => {
+      const last = card.lastElementChild;
+      return !last || last.offsetTop + last.offsetHeight <= limit + 1;
+    };
     let lo = 0.4, hi = 1;
     card.style.setProperty('--fit', '1');
-    if (card.scrollHeight <= card.clientHeight + 1) continue;
+    if (fits()) continue;
     for (let i = 0; i < 7; i++) {   // binary search for the biggest size that fits
       const mid = (lo + hi) / 2;
       card.style.setProperty('--fit', mid.toFixed(3));
-      if (card.scrollHeight <= card.clientHeight + 1) lo = mid; else hi = mid;
+      if (fits()) lo = mid; else hi = mid;
     }
     card.style.setProperty('--fit', lo.toFixed(3));
   }

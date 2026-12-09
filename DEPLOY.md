@@ -49,15 +49,18 @@ ssh -i $HOME/.ssh/ssc-wishlist.key ubuntu@YOUR_IP
 Then, on the server (Oracle's Ubuntu images have their own firewall rules):
 
 ```bash
-sudo iptables -I INPUT 6 -m state --state NEW -p tcp --dport 80 -j ACCEPT
-sudo iptables -I INPUT 6 -m state --state NEW -p tcp --dport 443 -j ACCEPT
+# the new rules must go above the REJECT rule, so find its line number first
+N=$(sudo iptables -L INPUT --line-numbers -n | awk '$2 == "REJECT" { print $1; exit }')
+sudo iptables -I INPUT $N -m state --state NEW -p tcp --dport 80 -j ACCEPT
+sudo iptables -I INPUT $N -m state --state NEW -p tcp --dport 443 -j ACCEPT
 sudo netfilter-persistent save
+sudo iptables -L INPUT -n --line-numbers     # 443 and 80 must be listed before REJECT
 ```
 
 ## 3. Get free web addresses (DuckDNS)
 
 1. Go to <https://www.duckdns.org>, sign in, and create subdomains such as `ssc-yearend` and `ssc-cspc`. You get up to 5 for free.
-2. Set each one to your server's public IP.
+2. Set each one to your server's public IP: type it in the **current ip** box and press **update ip**. (DuckDNS fills in your own home IP by default, which is wrong here.) Check on the server with `getent hosts ssc-yearend.duckdns.org`.
 
 You now have `ssc-yearend.duckdns.org` and `ssc-cspc.duckdns.org`. If you buy a real domain later, or the school gives you a `cspc.edu.ph` subdomain, just change the names in the Caddyfile below.
 

@@ -13,7 +13,7 @@ import crypto from 'node:crypto';
 import { fileURLToPath } from 'node:url';
 import { db, getSetting } from './db.js';
 import { HttpError, fail, text, adminId, addUser, importCsv, resetUser, EMAIL_DOMAINS } from './users.js';
-import { cleanDesign, DEFAULT_DESIGN } from '../public/js/designs.js';
+import { cleanDesign, DEFAULT_DESIGN, tidyNickname, nicknameKey } from '../public/js/designs.js';
 
 const ROOT = path.resolve(path.dirname(fileURLToPath(import.meta.url)), '..', 'public');
 const PORT = Number(process.env.PORT || 3000);
@@ -312,7 +312,13 @@ route('GET', '/api/card', { auth: 'member' }, ({ user }) => ({
 }));
 
 route('PUT', '/api/card', { auth: 'member' }, ({ user, body }) => {
-  const nickname = text(body.nickname, { max: 30, min: 1, name: 'Nickname' });
+  const nickname = tidyNickname(text(body.nickname, { max: 30, min: 1, name: 'Nickname' }));
+  if (!nickname) fail(400, 'Nickname is required');
+  // Nicknames are unique among finished cards (before that, everyone's is just their first name).
+  const key = nicknameKey(nickname);
+  const taken = db.prepare("SELECT nickname FROM users WHERE role = 'member' AND wishlist_done = 1 AND id != ?").all(user.id)
+    .some((r) => nicknameKey(r.nickname) === key);
+  if (taken) fail(409, `Someone already uses the nickname “${nickname}”. Please choose another one.`);
   if (!Array.isArray(body.items)) fail(400, 'Missing wishlist items');
   const items = body.items.map((s) => (typeof s === 'string' ? s.trim() : '')).filter(Boolean);
   if (items.length < 1 || items.length > 5) fail(400, 'Add 1 to 5 wishlist items');

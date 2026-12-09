@@ -95,6 +95,11 @@ export const DEFAULT_DESIGN = { card: 'classic', font: 'festive', color: 'berry'
 
 const LISTS = { card: CARDS, font: FONTS, color: COLORS, envelope: ENVELOPES, seal: SEALS };
 
+// Nicknames are unique. Two count as the same when they only differ in case, accents or spacing
+// ("Ana", "ana", "Aná", " A na ").
+export const tidyNickname = (s) => String(s ?? '').normalize('NFC').replace(/\s+/g, ' ').trim();
+export const nicknameKey = (s) => tidyNickname(s).normalize('NFKD').replace(/\p{M}/gu, '').replace(/\s/g, '').toLowerCase();
+
 // Returns a clean copy with only known keys and values, or null if anything is invalid.
 export function cleanDesign(d) {
   if (!d || typeof d !== 'object') return null;

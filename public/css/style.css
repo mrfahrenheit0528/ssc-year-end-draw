@@ -794,6 +794,9 @@ dialog::backdrop { background: rgba(4, 14, 10, .72); backdrop-filter: blur(6px);
 .big-input::placeholder { color: rgba(240, 244, 255, .45); font-weight: 500; }
 .big-clear { position: absolute; left: 12px; display: grid; place-items: center; width: 36px; height: 36px; color: var(--muted); background: none; border: 0; border-radius: 50%; cursor: pointer; }
 .big-clear:hover { background: rgba(255, 255, 255, .1); }
+.big-field.is-taken, .big-field.is-taken:focus-within { border-color: #ff8a80; box-shadow: 0 0 0 4px rgba(255, 138, 128, .2); }
+.big-note { min-height: 1.4em; margin: .6rem 0 0; color: #ffb4ab; font-weight: 600; font-size: .95rem; text-align: center; }
+.big-note:empty { visibility: hidden; }
 .big-count { position: absolute; right: 16px; color: rgba(240, 244, 255, .45); font-size: .85rem; font-variant-numeric: tabular-nums; }
 
 .dark-input {

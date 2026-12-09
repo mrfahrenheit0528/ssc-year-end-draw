@@ -1,7 +1,7 @@
 import { $, h, api, toast, setBusy, getMe, startSnow, icon, googleLogo, signInUrl, brand } from './ui.js';
 import { renderCard, renderTile, sealImg } from './cardview.js';
 import { startMusic } from './music.js';
-import { CARDS, ENVELOPES, SEALS, FONTS, COLORS, DEFAULT_DESIGN, cleanDesign } from './designs.js';
+import { CARDS, ENVELOPES, SEALS, FONTS, COLORS, DEFAULT_DESIGN, cleanDesign, tidyNickname, nicknameKey } from './designs.js';
 
 startSnow();
 
@@ -33,7 +33,9 @@ async function save(card, btn) {
   } catch (e) {
     if (label) { setBusy(label, false); btn.disabled = false; }
     toast(e.message, 'error');
+    if (e.status === 409) await loadTaken(); // the nickname was taken meanwhile: go back and pick another
     if (!state) { state = card; history.replaceState(null, '', '/decorate'); start(); }
+    else if (e.status === 409) go(0);
   }
 }
 
@@ -99,14 +101,33 @@ function stepName() {
   const input = h('input', { class: 'big-input', maxlength: '30', value: state.nickname, autofocus: true, 'aria-label': 'Nickname', placeholder: 'Your nickname' });
   const count = h('span', { class: 'big-count' });
   const clear = h('button', { class: 'big-clear', type: 'button', 'aria-label': 'Clear' }, icon('close'));
-  const { btn, check } = nextButton(() => state.nickname.trim().length > 0);
-  const update = () => { state.nickname = input.value; count.textContent = `${input.value.length} / 30`; persist(); check(); };
+  const note = h('p', { class: 'big-note', role: 'status' });
+  const { btn, check } = nextButton(() => state.nickname.trim().length > 0 && !isTaken(state.nickname));
+  const update = () => {
+    state.nickname = input.value;
+    count.textContent = `${input.value.length} / 30`;
+    const taken = isTaken(input.value);
+    field.classList.toggle('is-taken', taken);
+    note.textContent = taken ? `“${tidyNickname(input.value)}” is already taken. Try another one.` : '';
+    persist(); check();
+  };
+  const field = h('div', { class: 'big-field' }, clear, input, count);
   input.addEventListener('input', update);
   input.addEventListener('keydown', (e) => { if (e.key === 'Enter' && !btn.disabled) btn.click(); });
   clear.addEventListener('click', () => { input.value = ''; update(); input.focus(); });
   update();
   return [...head('What should we call you?', 'It goes on top of your card. Everyone sees it, so a nickname is perfect.'),
-    h('div', { class: 'big-field' }, clear, input, count), foot(btn)];
+    field, note, foot(btn)];
+}
+
+// Nicknames already on finished cards (not counting your own), so a taken one can't be picked.
+let takenKeys = new Set();
+const isTaken = (name) => !!nicknameKey(name) && takenKeys.has(nicknameKey(name));
+async function loadTaken() {
+  try {
+    const { people } = await api('/wishlists');
+    takenKeys = new Set(people.filter((p) => p.done && p.id !== member?.id).map((p) => nicknameKey(p.nickname)));
+  } catch { /* the server checks again when saving */ }
 }
 
 // 2. Wishlist
@@ -260,6 +281,7 @@ if (member && location.hash === '#save' && draft) {
     if (card.done) { editing = true; state = { nickname: card.nickname, items: card.items, notes: card.notes, design: card.design }; }
   }
   state ??= draft || blank();
+  await loadTaken();
   history.replaceState(null, '', '/decorate');
   start();
 }

@@ -172,6 +172,17 @@ try {
     assert.deepEqual(card.items, ['Tumbler', 'Book']);
     assert.deepEqual(card.design, design);
   });
+  await check('nicknames are unique (ignoring case, accents and spaces)', async () => {
+    const mia = (await googleSignIn({ email: 'maria.santos@my.cspc.edu.ph', hd: 'my.cspc.edu.ph' })).sid;
+    const put = (cookie, nickname) => req('/api/card', { cookie, method: 'PUT', body: { nickname, items: ['x'], design } });
+    for (const n of ['Juanito', ' juanito ', 'JUÁNITO', 'Juan ito']) assert.equal((await put(mia, n)).status, 409, n);
+    assert.equal((await put(mia, '  Mia   Santos ')).data.me.nickname, 'Mia Santos');
+    assert.equal((await put(juanCookie, 'juanito')).status, 200, 'your own nickname is fine');
+    assert.equal((await put(juanCookie, 'Juanito')).status, 200);
+    const d = new DatabaseSync(DB); // put Mia back to "no card yet" for the tests below
+    d.prepare("UPDATE users SET wishlist = NULL, design = NULL, wishlist_done = 0, nickname = 'Mia' WHERE email = 'maria.santos@my.cspc.edu.ph'").run();
+    d.close();
+  });
   await check('public list shows nicknames only', async () => {
     const { data } = await req('/api/wishlists');
     assert.ok(data.partyAt);

@@ -322,6 +322,7 @@ code { background: rgba(255, 255, 255, .1); padding: .1em .4em; border-radius: 6
 .xcard-box { container-type: inline-size; }
 .xcard {
   position: relative; overflow: hidden; width: 100%; height: 100%;
+  isolation: isolate;   /* keeps the writing inside the card's own layer, so the envelope front covers it */
   --ink: #3a2b22; --accent: #b3202c;
   color: var(--ink); text-align: left;
   padding: 11cqw 9cqw 9cqw;

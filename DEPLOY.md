@@ -1,6 +1,6 @@
-# Deploying on Oracle Cloud (Always Free)
+# Deploying on Oracle Cloud
 
-These steps put the year-end draw site and, later, the council website on **one** free Oracle server, each with its own web address and HTTPS.
+These steps put the year-end draw site and, later, the council website on **one** Oracle server, each with its own web address and HTTPS.
 
 ```
              ┌──────────────── one Oracle VM (Ubuntu) ────────────────┐
@@ -10,28 +10,45 @@ These steps put the year-end draw site and, later, the council website on **one*
              └─────────────────────────────────────────────────────────┘
 ```
 
-## 1. Create the server, and keep it free after the trial
+## 1. Create the server
 
 1. Oracle Cloud console → **Compute → Instances → Create instance**.
-2. **Image:** Canonical Ubuntu 24.04.
-3. **Shape:** `VM.Standard.A1.Flex` (Ampere) with 1–2 OCPU and 6–12 GB RAM. It must show the **"Always Free-eligible"** label.
-   - If you get "Out of capacity", try again later, try another availability domain, or use `VM.Standard.E2.1.Micro` (also Always Free; smaller, but enough for 57 people).
-   - Always Free resources only work in your **home region**.
-4. Download the SSH private key and keep it safe.
-5. Note the **public IP address**.
+2. **Image:** Canonical Ubuntu 24.04 (the regular one, not aarch64, unless you pick the A1 shape).
+3. **Shape**, in order of preference:
+   - `VM.Standard.A1.Flex` (Ampere), 1–2 OCPU and 6–12 GB RAM. **Always Free.**
+   - `VM.Standard.E2.1.Micro`. **Always Free**, small but enough for this site.
+   - `VM.Standard.E5.Flex`, 1 OCPU and 4 GB RAM. **Paid** (about $25–30 a month), covered by the $300 trial credit.
 
-> When the 30-day trial ends, Oracle deletes resources that are not Always Free. An Always Free VM keeps running. Check the label before you create the VM.
+   The free shapes often fail with "Out of capacity" in Singapore, which has only one availability domain. Upgrading the account to **Pay As You Go** (Billing → Upgrade) usually fixes that, and Always Free shapes stay free after upgrading.
+4. Keep **Assign a public IPv4 address** on. Download the SSH private key and keep a backup.
+5. Note the **public IP address** (instance → Networking tab).
+
+> **If you used a paid shape (E5.Flex):** Oracle deletes it when the 30-day trial ends (see Billing → Subscriptions for the date). That's fine if the site is only needed until the party. To keep a server for the council website, upgrade to Pay As You Go before the trial ends, move to a free A1 or E2.1.Micro server (same steps), then **delete the E5 server**, or it is billed with real money. Set a small budget alert in Billing → Budgets.
 
 ## 2. Open the web ports
 
 Oracle blocks web traffic in **two** places, so open both.
 
-**a) In the console:** Instance → Subnet → Security List → *Add Ingress Rules*: source `0.0.0.0/0`, TCP, destination ports `80` and `443`.
+**a) In the console:** instance → **Networking** tab → click the **Subnet** → **Security** tab (or *Security Lists*) → **Default Security List** → **Security rules** → **Add Ingress Rules**:
 
-**b) On the server** (Oracle's Ubuntu images have their own firewall rules):
+- Source CIDR: `0.0.0.0/0`
+- IP Protocol: TCP
+- Destination Port Range: `80,443`
+
+Leave the existing port 22 (SSH) rule alone.
+
+**b) On the server.** Connect from PowerShell on your PC. ssh refuses a key that other Windows users can read, so first copy it into your `.ssh` folder and lock it down (once):
+
+```powershell
+mkdir $HOME/.ssh -Force
+Copy-Item ./ssh-key-2026-12-09.key $HOME/.ssh/ssc-wishlist.key     # your key's file name
+icacls $HOME/.ssh/ssc-wishlist.key /inheritance:r /grant:r "$($env:USERNAME):R"
+ssh -i $HOME/.ssh/ssc-wishlist.key ubuntu@YOUR_IP
+```
+
+Then, on the server (Oracle's Ubuntu images have their own firewall rules):
 
 ```bash
-ssh -i your-key.key ubuntu@YOUR_IP
 sudo iptables -I INPUT 6 -m state --state NEW -p tcp --dport 80 -j ACCEPT
 sudo iptables -I INPUT 6 -m state --state NEW -p tcp --dport 443 -j ACCEPT
 sudo netfilter-persistent save
@@ -65,7 +82,7 @@ sudo apt-get update && sudo apt-get install -y caddy
 Officers sign in with their `@my.cspc.edu.ph` Google account. For that, Google needs to know about the site. It's free.
 
 1. Go to <https://console.cloud.google.com> and sign in with **any Google account** (a personal Gmail is fine; a school account may not be allowed to create projects).
-2. Create a project, for example `ssc-year-end`.
+2. Create a project, for example `ssc-wishlist`.
 3. **APIs & Services → OAuth consent screen** (also called "Google Auth Platform"):
    - App name: `SSC Wishlist 2026`. Fill in a support email and a developer contact email. Leave the logo empty: uploading one makes Google review the app first, which takes days.
    - Audience / user type: **External**.
@@ -90,44 +107,63 @@ PUBLIC_URL=https://ssc-yearend.duckdns.org
 
 ## 6. Put the app on the server
 
+All commands in this step run **on the server** (in the ssh window), except where it says "on your PC".
+
+**a) Download the app** into `/opt/yearend/app`, owned by its own user `yearend`:
+
 ```bash
-sudo apt install -y git
-sudo useradd --system --create-home --home-dir /opt/yearend yearend
+sudo apt-get install -y git
+sudo useradd --system --create-home --home-dir /opt/yearend --shell /bin/bash yearend
 sudo -u yearend git clone https://github.com/mrfahrenheit0528/ssc-year-end-draw.git /opt/yearend/app
-cd /opt/yearend/app
-sudo -u yearend mkdir -p data
-sudo -u yearend cp .env.example .env
-sudo -u yearend nano .env     # see the list below
+sudo -u yearend mkdir -p /opt/yearend/app/data
+sudo -u yearend cp /opt/yearend/app/.env.example /opt/yearend/app/.env
 ```
 
-In `.env` on the server:
+**b) Fill in the settings:**
 
-- `GOOGLE_CLIENT_ID` and `GOOGLE_CLIENT_SECRET`: the same keys as on your PC (step 5).
+```bash
+sudo -u yearend nano /opt/yearend/app/.env
+```
+
+Change these lines, then save with **Ctrl+O, Enter** and exit with **Ctrl+X**:
+
+- `GOOGLE_CLIENT_ID=` and `GOOGLE_CLIENT_SECRET=`: the same keys as in the `.env` on your PC (step 5).
 - `PUBLIC_URL=https://ssc-yearend.duckdns.org`
 - `COOKIE_SECURE=1`
-- `DEFAULT_PASSWORD`: change it to something only the admins know.
+- `DEFAULT_PASSWORD=`: something only the admins know. It's the first-time password for `ADMIN`.
 
-The music and the officer list are not in the GitHub repo (the songs are copyrighted; the list has emails). Copy them from your PC (run this on your PC, in the project folder):
+Leave the rest as it is. Don't copy your PC's `.env` or `data/` folder: they point at localhost and hold your test cards.
 
-```bash
-scp -i your-key.key public/audio/*.mp3 members.csv ubuntu@YOUR_IP:/tmp/
+**c) Copy the music** (it isn't in the GitHub repo because the songs are copyrighted). **On your PC**, in a new PowerShell window:
+
+```powershell
+scp -i $HOME/.ssh/ssc-wishlist.key -r "F:/GitHub Repo/ssc-year-end/public/audio" ubuntu@YOUR_IP:/tmp/
 ```
 
-Then on the server:
+Then back **on the server**:
 
 ```bash
-sudo mv /tmp/*.mp3 /opt/yearend/app/public/audio/
-sudo mv /tmp/members.csv /opt/yearend/app/
-sudo chown -R yearend:yearend /opt/yearend/app
-cd /opt/yearend/app
-sudo -u yearend npm run import -- members.csv
+sudo cp /tmp/audio/* /opt/yearend/app/public/audio/
+sudo chown -R yearend:yearend /opt/yearend/app/public/audio
+rm -r /tmp/audio
 ```
 
-The import adds the officers and the admin account. `members.csv` needs at least the `ADMIN,SSC Admin,admin` row (see `members.example.csv`); you can add the officers later on the admin page instead.
+**d) Create the admin account.** This adds `ADMIN` only; add the officers later on the admin page (one by one, or by uploading a CSV):
 
-Don't copy your PC's `.env` or `data/` folder: they point at localhost and hold your test cards.
+```bash
+printf 'email,name,role\nADMIN,SSC Admin,admin\n' | sudo -u yearend tee /opt/yearend/app/admin.csv
+sudo -u yearend bash -c 'cd /opt/yearend/app && npm run import -- admin.csv && rm admin.csv'
+```
 
-Create `/etc/systemd/system/yearend.service`:
+It should print `Added 1 member(s).`
+
+**e) Run it as a service** so it starts on boot and restarts if it crashes:
+
+```bash
+sudo nano /etc/systemd/system/yearend.service
+```
+
+Paste this, then save and exit:
 
 ```ini
 [Unit]
@@ -153,7 +189,10 @@ WantedBy=multi-user.target
 ```bash
 sudo systemctl daemon-reload
 sudo systemctl enable --now yearend
+curl -s http://127.0.0.1:3000/api/music
 ```
+
+The last line should print the three songs, like `{"music":["/audio/01%20Last%20Christmas.mp3",...]}`. If it prints nothing, see what went wrong with `sudo systemctl status yearend`.
 
 ## 7. Caddy: two sites on one server
 
@@ -184,8 +223,7 @@ Officers just open `https://ssc-yearend.duckdns.org`, decorate their card, and p
 ## Updating the app
 
 ```bash
-cd /opt/yearend/app
-sudo -u yearend git pull
+sudo -u yearend git -C /opt/yearend/app pull
 sudo systemctl restart yearend
 ```
 

@@ -1242,10 +1242,10 @@ select.dark-input option { color: #111; }
 .wish-link-btn:hover { color: var(--gold); }
 .wish-link-btn.on { color: #1a1405; background: var(--gold); border-color: var(--gold); }
 .wish-link-btn .icon { width: 18px; height: 18px; }
-.wish-link-row { display: flex; align-items: center; gap: .5rem; margin-left: calc(32px + .6rem); margin-right: calc(40px + .6rem); color: var(--gold); }
+.wish-link-row { display: flex; flex-wrap: wrap; align-items: center; gap: .5rem; margin-left: calc(32px + .6rem); margin-right: calc(40px + .6rem); color: var(--gold); }
 .wish-link-row[hidden] { display: none; }
 .wish-link-row .icon { flex: none; width: 16px; height: 16px; }
-.page-flow .wish-link { padding: .55rem .8rem; font-size: .9rem; }
+.page-flow .wish-link { flex: 1; width: auto; min-width: 0; padding: .55rem .8rem; font-size: .9rem; }
 
 /* ---------- photos: picker in the designer ---------- */
 .photo-picker .dark-label small { display: block; margin-top: .15rem; font-weight: 500; font-size: .82rem; color: rgba(240, 244, 255, .55); }
@@ -1335,3 +1335,5 @@ select.dark-input option { color: #111; }
   box-shadow: 0 3px 8px rgba(20, 30, 40, .2);
 }
 .chip-badge .icon { width: 14px; height: 14px; }
+.wish-link.bad { border-color: #ff8a8f; box-shadow: 0 0 0 3px rgba(255, 110, 116, .25); }
+.wish-link-error { flex-basis: 100%; margin: 0 0 0 calc(16px + .5rem); font-size: .85rem; font-weight: 600; color: #ffb3b6; }

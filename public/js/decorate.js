@@ -84,13 +84,14 @@ function go(n) {
   $('#flow').querySelector('[autofocus]')?.focus();
 }
 
-function nextButton(valid = () => true) {
+// valid() says whether Next can be pressed; ready() runs when it is, and can still say no (showing why).
+function nextButton(valid = () => true, ready = () => true) {
   const last = step === STEPS.length - 1;
   const btn = h('button', { class: 'btn-festive btn-next', type: 'button' },
     h('span', { class: 'btn-festive-label' }, last ? 'Save my wishlist' : 'Next', icon('arrowRight')));
   const check = () => { btn.disabled = !valid(); };
   btn.addEventListener('click', () => {
-    if (!valid()) return;
+    if (!valid() || !ready()) return;
     if (!last) return go(step + 1);
     if (member) save(state, btn);
     else openSaveDialog();
@@ -144,23 +145,50 @@ async function loadTaken() {
 }
 
 // 2. Wishlist
+// The same check the server makes when the card is saved, so a bad link is caught on this step.
+// Returns what's wrong with it, or '' if it's fine (or empty).
+function linkProblem(raw) {
+  let s = (raw || '').trim();
+  if (!s) return '';
+  if (!/^[a-z][a-z0-9+.-]*:/i.test(s)) s = 'https://' + s;
+  let u;
+  try { u = new URL(s); } catch { return 'That isn’t a web address. Paste the whole link, like https://shopee.ph/…'; }
+  if ((u.protocol !== 'https:' && u.protocol !== 'http:') || !u.hostname.includes('.') || u.username || u.password) {
+    return 'That isn’t a web address. Paste the whole link, like https://shopee.ph/…';
+  }
+  return '';
+}
+
 function stepWishlist() {
   const examples = ['e.g. A good book (any mystery novel)', 'e.g. Tumbler, black or white', 'e.g. Chocolate or chips', 'Optional', 'Optional'];
   state.links ??= [];
-  const { btn, check } = nextButton(() => state.items.some((s) => s && s.trim()));
+  // before moving on, every link must be a web address; the first bad one gets the focus
+  const linkChecks = [];
+  const { btn, check } = nextButton(() => state.items.some((s) => s && s.trim()),
+    () => linkChecks.every((ok, i) => !(state.links[i] || '').trim() || ok()));
   const rows = examples.map((ph, i) => {
     const input = h('input', { class: 'dark-input', maxlength: '150', placeholder: ph, value: state.items[i] || '', autofocus: i === 0, 'aria-label': `Wish ${i + 1}` });
     input.addEventListener('input', () => { state.items[i] = input.value; persist(); check(); });
     // an optional shop link, behind the link button so the list stays short
     const link = h('input', { class: 'dark-input wish-link', type: 'url', inputmode: 'url', maxlength: '1000', placeholder: 'Paste a link (Shopee, Lazada…)', value: state.links[i] || '', 'aria-label': `Link for wish ${i + 1}` });
-    const linkRow = h('div', { class: 'wish-link-row', hidden: !state.links[i] }, icon('link'), link);
+    const linkErr = h('p', { class: 'wish-link-error', role: 'alert', hidden: true });
+    const linkRow = h('div', { class: 'wish-link-row', hidden: !state.links[i] }, icon('link'), link, linkErr);
+    const showProblem = () => {
+      const p = linkProblem(link.value);
+      linkErr.textContent = p; linkErr.hidden = !p;
+      link.classList.toggle('bad', !!p);
+      link.setAttribute('aria-invalid', String(!!p));
+      return p;
+    };
+    linkChecks[i] = () => { if (!showProblem()) return true; linkRow.hidden = false; toggle.setAttribute('aria-expanded', 'true'); link.focus(); return false; };
+    link.addEventListener('blur', showProblem);
     const toggle = h('button', { class: 'wish-link-btn' + (state.links[i] ? ' on' : ''), type: 'button', title: 'Add a link', 'aria-label': `Add a link to wish ${i + 1}`, 'aria-expanded': String(!!state.links[i]) }, icon('link'));
     toggle.addEventListener('click', () => {
       linkRow.hidden = !linkRow.hidden;
       toggle.setAttribute('aria-expanded', String(!linkRow.hidden));
       if (!linkRow.hidden) link.focus();
     });
-    link.addEventListener('input', () => { state.links[i] = link.value.trim(); toggle.classList.toggle('on', !!state.links[i]); persist(); });
+    link.addEventListener('input', () => { state.links[i] = link.value.trim(); if (!linkErr.hidden) showProblem(); toggle.classList.toggle('on', !!state.links[i]); persist(); });
     return h('li', {}, h('div', { class: 'wish-row' }, h('span', { class: 'wish-no' }, String(i + 1)), input, toggle), linkRow);
   });
   const notes = h('textarea', { class: 'dark-input', maxlength: '400', rows: '3', placeholder: 'Sizes, favorite colors, allergies, things you don’t want…', 'aria-label': 'Notes for your Secret Santa' });

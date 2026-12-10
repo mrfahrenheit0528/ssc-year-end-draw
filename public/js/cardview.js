@@ -133,16 +133,19 @@ export function renderCard(person, opts = {}) {
       p.caption ? h('span', { class: 'xcard-caption' }, p.caption) : null))));
   back.inert = true;
   const box = h('div', { class: 'xcard-box has-back' }, h('div', { class: 'xcard-flip' }, card, back));
-  const toPhotos = 'Turn the card over to see the photos', toList = 'Turn the card back to the wishlist';
-  const flipBtn = h('button', { class: 'xcard-peel', type: 'button', 'aria-label': toPhotos, title: 'Photos' }, icon('camera'));
-  flipBtn.addEventListener('click', () => {
+  // each side has its own folded corner, so it turns over with the card; it goes first in the card
+  // so that fitCards, which measures the last line, doesn't count it
+  const peel = (iconName, label, title) => h('button', { class: 'xcard-peel', type: 'button', 'aria-label': label, title }, icon(iconName));
+  const toBack = peel('camera', 'Turn the card over to see the photos', 'Photos');
+  const toFront = peel('flip', 'Turn the card back to the wishlist', 'Wishlist');
+  card.prepend(toBack); back.prepend(toFront);
+  const turn = () => {
     const flipped = box.classList.toggle('flipped');
     card.inert = flipped; back.inert = !flipped;
-    flipBtn.replaceChildren(icon(flipped ? 'flip' : 'camera'));
-    flipBtn.setAttribute('aria-label', flipped ? toList : toPhotos);
-    flipBtn.title = flipped ? 'Wishlist' : 'Photos';
-  });
-  box.append(flipBtn);
+    (flipped ? toFront : toBack).focus({ preventScroll: true });
+  };
+  toBack.addEventListener('click', turn);
+  toFront.addEventListener('click', turn);
   return box;
 }
 

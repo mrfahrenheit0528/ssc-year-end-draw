@@ -1306,9 +1306,9 @@ select.dark-input option { color: #111; }
 }
 .xcard-peel .icon { position: absolute; left: 15%; top: 15%; width: 33%; height: 33%; color: #8a6a3f; stroke-width: 2.2; }
 .xcard-peel:focus-visible { outline: none; }
-@keyframes peel-hint { 40% { --peel: 24cqw; } 70% { --peel: 15cqw; } }
+@keyframes peel-hint { 45% { --peel: 24cqw; } }
 @media (prefers-reduced-motion: no-preference) {
-  .xcard-box.has-back:not(.flipped) > * { animation: peel-hint 1.1s ease-in-out 1.9s 2; }
+  .xcard-box.has-back > * { animation: peel-hint .9s ease-in-out 1.9s; }
 }
 
 /* the photo full screen */

@@ -1273,7 +1273,8 @@ select.dark-input option { color: #111; }
 /* ---------- the back of the card (photos) and the flip ---------- */
 .xcard-box.has-back { perspective: 1600px; }
 :where(.xcard-box.has-back) { position: relative; }   /* weak: the opening envelope positions its card itself */
-.xcard-flip { position: relative; width: 100%; height: 100%; transform-style: preserve-3d; transition: transform .75s cubic-bezier(.3, .7, .2, 1); }
+.xcard-flip { position: relative; width: 100%; height: 100%; transform-style: preserve-3d; }
+.xcard-box.has-back > .xcard-flip { transition: transform .75s cubic-bezier(.3, .7, .2, 1), --peel .35s cubic-bezier(.3, .7, .3, 1); }
 .xcard-box.flipped .xcard-flip { transform: rotateY(180deg); }
 .xcard-flip > .xcard { position: absolute; inset: 0; -webkit-backface-visibility: hidden; backface-visibility: hidden; }
 .xcard-flip > .xcard-back { transform: rotateY(180deg); }

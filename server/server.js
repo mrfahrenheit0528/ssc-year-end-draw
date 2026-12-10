@@ -303,6 +303,32 @@ async function musicTracks() {
   }
 }
 
+// ---------------------------------------------------------------- live updates
+// Open pages keep one Server-Sent Events stream. When cards or comments change, every page gets a
+// short note (only what changed: 'cards', or 'comments' with the card's id, never any content) and
+// fetches what it needs again. The browser reconnects by itself after a dropped connection.
+const streams = new Set();
+const MAX_STREAMS = 2000;
+route('GET', '/api/events', {}, ({ req, res }) => {
+  if (streams.size >= MAX_STREAMS) fail(503, 'Too many open pages');
+  res.writeHead(200, {
+    'Content-Type': 'text/event-stream; charset=utf-8',
+    'Cache-Control': 'no-store',
+    'X-Accel-Buffering': 'no',
+  });
+  res.write('retry: 4000\n\n');
+  streams.add(res);
+  const drop = () => streams.delete(res);
+  req.on('close', drop);
+  res.on('error', drop);
+});
+// a comment line now and then keeps proxies and phones from closing a quiet connection
+setInterval(() => { for (const s of streams) s.write(': ping\n\n'); }, 25_000).unref();
+function notify(type, data = {}) {
+  const msg = `event: ${type}\ndata: ${JSON.stringify(data)}\n\n`;
+  for (const s of streams) s.write(msg);
+}
+
 route('GET', '/api/music', {}, async () => ({ music: await musicTracks() }));
 
 route('GET', '/api/wishlists', {}, async () => {
@@ -356,6 +382,7 @@ route('PUT', '/api/nickname', { auth: 'member' }, ({ user, body }) => {
   const nickname = tidyNickname(text(body.nickname, { max: 30, min: 1, name: 'Nickname' }));
   checkNickname(nickname, user.id);
   db.prepare('UPDATE users SET nickname = ?, nickname_set = 1 WHERE id = ?').run(nickname, user.id);
+  notify('comments', { card: null }); // their name on comments anywhere
   return { me: meView(userById(user.id)) };
 });
 
@@ -416,6 +443,7 @@ route('POST', '/api/comments', { auth: 'member' }, ({ user, body }) => {
   if (!commentLimit(user.id)) fail(429, 'You’re commenting very fast. Please wait a few minutes.');
   db.prepare('INSERT INTO comments (card_id, author_id, parent_id, body, created) VALUES (?, ?, ?, ?, ?)')
     .run(card.id, user.id, parent, text_, Date.now());
+  notify('comments', { card: card.id });
   return { ok: true };
 });
 
@@ -434,16 +462,18 @@ route('POST', '/api/comments/react', { auth: 'member' }, ({ user, body }) => {
     db.prepare(`INSERT INTO reactions (comment_id, user_id, kind, created) VALUES (?, ?, ?, ?)
       ON CONFLICT (comment_id, user_id) DO UPDATE SET kind = excluded.kind, created = excluded.created`).run(c.id, user.id, kind, Date.now());
   }
+  notify('comments', { card: c.card_id });
   return { reactions: reactionsFor('r.comment_id = ?', c.id, user.id)[c.id] || [] };
 });
 
 route('POST', '/api/comments/delete', { auth: 'optional' }, ({ user, body }) => {
   if (!user) fail(401, 'Please sign in');
-  const c = db.prepare('SELECT id, author_id FROM comments WHERE id = ?').get(Number(body.id));
+  const c = db.prepare('SELECT id, author_id, card_id FROM comments WHERE id = ?').get(Number(body.id));
   if (!c) return { ok: true }; // already gone
   const isAdmin = user.role === 'admin' && user.status === 'active';
   if (c.author_id !== user.id && !isAdmin) fail(403, 'You can only delete your own comments');
   db.prepare('DELETE FROM comments WHERE id = ?').run(c.id); // its replies go with it
+  notify('comments', { card: c.card_id });
   return { ok: true };
 });
 
@@ -465,6 +495,8 @@ route('PUT', '/api/card', { auth: 'member', maxBody: 6 * 1024 * 1024 }, ({ user,
   db.prepare('UPDATE users SET nickname = ?, nickname_set = 1, wishlist = ?, design = ?, wishlist_done = 1 WHERE id = ?')
     .run(nickname, JSON.stringify({ items, notes, links }), JSON.stringify(design), user.id);
   savePhotos(user.id, photos);
+  notify('cards');
+  notify('comments', { card: null }); // their nickname and its style show on their comments
   return { me: meView(userById(user.id)) };
 });
 
@@ -545,6 +577,8 @@ route('POST', '/api/admin/card-clear', { auth: 'admin' }, ({ body }) => {
     .run(Number(body.id));
   db.prepare('DELETE FROM comments WHERE card_id = ?').run(Number(body.id)); // its comments go too
   deletePhotosOf(Number(body.id)); // and its photos
+  notify('cards');
+  notify('comments', { card: Number(body.id) });
   return { ok: true };
 });
 
@@ -553,6 +587,8 @@ route('POST', '/api/admin/user-delete', { auth: 'admin' }, ({ user, body }) => {
   if (id === user.id) fail(400, "You can't delete your own account");
   deletePhotosOf(id); // the files; the rows would go with the user anyway
   db.prepare('DELETE FROM users WHERE id = ?').run(id);
+  notify('cards');
+  notify('comments', { card: null }); // their comments anywhere went with them
   return { ok: true };
 });
 
@@ -641,7 +677,7 @@ const server = http.createServer(async (req, res) => {
       ctx.user = user;
     }
     const out = await r.handler(ctx);
-    if (!res.writableEnded) json(res, 200, out ?? { ok: true });
+    if (!res.writableEnded && !res.headersSent) json(res, 200, out ?? { ok: true }); // (a stream has sent its own)
   } catch (e) {
     if (res.headersSent) return res.end();
     if (e instanceof HttpError) return json(res, e.status, { error: e.message });

@@ -4,6 +4,7 @@
 import { $, h, api, toast, icon, ask, setBusy } from './ui.js';
 import { FONTS, COLORS, DEFAULT_DESIGN } from './designs.js';
 import { isLight } from './cardview.js';
+import { onLive } from './live.js';
 
 const MAX = 500;
 // the reactions, in the order the server keeps them
@@ -64,7 +65,17 @@ export function openComments(person, me, onCount = () => {}) {
 
   // ---------- the thread ----------
   let comments = [];
-  async function load(scrollToId) {
+  // live: another officer comments or reacts while the panel is open. The list is drawn again
+  // where it was scrolled to (following along if it was at the bottom); not while the emoji picker
+  // is open, which would close it under the finger: that waits until it closes.
+  let livePending = false;
+  async function liveReload() {
+    if (picker) { livePending = true; return; }
+    livePending = false;
+    await load(null, true);
+  }
+
+  async function load(scrollToId, keepScroll = false) {
     try {
       comments = (await api(`/comments?card=${person.id}`)).comments;
     } catch (e) {
@@ -80,9 +91,11 @@ export function openComments(person, me, onCount = () => {}) {
           : `No comments yet. Ask ${person.nickname} about their wishlist!`));
       return;
     }
+    const y = list.scrollTop, atEnd = list.scrollHeight - y - list.clientHeight < 40;
     list.replaceChildren(...tops.map((c) => h('div', { class: 'cm-thread' },
       item(c),
       h('div', { class: 'cm-replies' }, comments.filter((r) => r.parent === c.id).map((r) => item(r, c))))));
+    if (keepScroll) list.scrollTop = atEnd ? list.scrollHeight : y;
     if (scrollToId) list.querySelector(`[data-id="${scrollToId}"]`)?.scrollIntoView({ block: 'nearest', behavior: 'smooth' });
   }
 
@@ -132,6 +145,7 @@ export function openComments(person, me, onCount = () => {}) {
     if (!picker) return;
     picker.previousElementSibling?.setAttribute('aria-expanded', 'false');
     picker.remove(); picker = null;
+    if (livePending) liveReload();
   }
   function togglePicker(btn, c) {
     const wasFor = picker?.dataset.for;
@@ -149,7 +163,13 @@ export function openComments(person, me, onCount = () => {}) {
   const off = new AbortController();
   dlg.addEventListener('click', (e) => { if (picker && !picker.contains(e.target)) closePicker(); }, { signal: off.signal });
   dlg.addEventListener('keydown', (e) => { if (e.key === 'Escape' && picker) { e.preventDefault(); e.stopPropagation(); closePicker(); } }, { capture: true, signal: off.signal });
-  dlg.addEventListener('close', () => { closePicker(); off.abort(); }, { once: true });
+  let liveTimer = 0;
+  const stopLive = onLive('comments', (d) => {
+    if (d.card != null && d.card !== person.id) return;
+    clearTimeout(liveTimer);
+    liveTimer = setTimeout(liveReload, 250);
+  });
+  dlg.addEventListener('close', () => { stopLive(); clearTimeout(liveTimer); livePending = false; closePicker(); off.abort(); }, { once: true });
 
   async function react(c, kind) {
     try {

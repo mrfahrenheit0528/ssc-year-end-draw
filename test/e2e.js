@@ -310,6 +310,33 @@ try {
     d.prepare("UPDATE users SET nickname_set = 0, nickname = 'Mia' WHERE email = 'maria.santos@my.cspc.edu.ph'").run();
     d.close();
   });
+  await check('live updates: open pages hear about cards and comments, without content', async () => {
+    const juanId = (await req('/api/me', { cookie: juanCookie })).data.me.id;
+    const ac = new AbortController();
+    const r = await fetch(BASE + '/api/events', { signal: ac.signal });
+    assert.equal(r.status, 200);
+    assert.match(r.headers.get('content-type'), /text\/event-stream/);
+    const reader = r.body.getReader();
+    let got = '';
+    const until = async (re) => {
+      const end = Date.now() + 3000;
+      while (!re.test(got)) {
+        if (Date.now() > end) throw new Error('no event: ' + got);
+        const { value } = await reader.read();
+        got += new TextDecoder().decode(value);
+      }
+    };
+    await until(/retry: \d+/);
+    await req('/api/comments', { cookie: juanCookie, method: 'POST', body: { card: juanId, body: 'secret words' } });
+    await until(/event: comments\ndata: \{"card":\d+\}/);
+    assert.ok(got.includes(`"card":${juanId}`));
+    await req('/api/card', { cookie: juanCookie, method: 'PUT', body: { nickname: 'Juanito', items: ['Tumbler'], design } });
+    await until(/event: cards/);
+    assert.ok(!got.includes('secret') && !got.includes('Tumbler'), 'notes only, never content');
+    ac.abort();
+    const id = (await req(`/api/comments?card=${juanId}`)).data.comments[0].id;
+    await req('/api/comments/delete', { cookie: juanCookie, method: 'POST', body: { id } });
+  });
   await check('second sign-in goes home (card done)', async () => {
     assert.equal((await googleSignIn(juan)).location, '/');
   });

@@ -3,6 +3,7 @@ import { startMusic } from './music.js';
 import { renderTile, renderEnvelope, fitCards } from './cardview.js';
 import { DEFAULT_DESIGN } from './designs.js';
 import { openComments } from './comments.js';
+import { onLive } from './live.js';
 
 startSnow();
 
@@ -165,21 +166,22 @@ function openPhoto({ photos, index }) {
 $('#photo-view').addEventListener('click', (e) => { if (e.target === e.currentTarget) e.currentTarget.close(); });
 $('#viewer').addEventListener('photo-open', (e) => openPhoto(e.detail));
 
+let applyFilter = () => {};
+// people in the order the wall shows them: your own card first, then everyone else
+const ordered = (list) => [...list].sort((a, b) => (b.id === member?.id) - (a.id === member?.id));
 function renderWall() {
   const wall = $('#wall');
   const pinnedP = done.find((p) => p.id === getPin() && p.id !== member?.id);
-  const rest = done.filter((p) => p !== pinnedP);
-  // Your own card first, then everyone else.
-  rest.sort((a, b) => (b.id === member?.id) - (a.id === member?.id));
+  const rest = ordered(done.filter((p) => p !== pinnedP));
 
   const search = h('label', { class: 'search' }, icon('search'),
     h('input', { type: 'search', placeholder: 'Find an officer by nickname', value: query, 'aria-label': 'Find an officer by nickname' }));
   const grid = h('div', { class: 'grid' }, rest.map((p, i) => tileFor(p, i)));
   const none = h('p', { class: 'wall-empty', hidden: true }, 'No one with that nickname.');
-  const filter = () => {
+  const filter = applyFilter = () => {
     let shown = 0;
     for (const w of grid.children) { w.hidden = query && !w.dataset.search.includes(query); if (!w.hidden) shown++; }
-    none.hidden = shown > 0 || !rest.length;
+    none.hidden = shown > 0 || !grid.children.length;
   };
   search.querySelector('input').addEventListener('input', (e) => { query = e.target.value.trim().toLowerCase(); filter(); });
 
@@ -198,6 +200,58 @@ function renderWall() {
   filter();
 }
 renderWall();
+
+// ---------- live: new envelopes, changed cards and comment counts appear without a reload ----------
+const countText = (n) => (n === 1 ? '1 wishlist so far' : `${n} wishlists so far`);
+async function refreshWall() {
+  let fresh;
+  try { fresh = (await api('/wishlists')).people.filter((p) => p.done); } catch { return; }
+  const old = new Map(done.map((p) => [p.id, p]));
+  const sig = (p) => JSON.stringify({ ...p, comments: 0 }); // everything the envelope and card show
+  const added = [], changed = [];
+  // keep the same objects, so open viewers and click handlers see the new data
+  const next = fresh.map((p) => {
+    const o = old.get(p.id);
+    if (!o) { added.push(p); return p; }
+    if (sig(o) !== sig(p)) changed.push(o);
+    return Object.assign(o, p);
+  });
+  const removed = done.filter((p) => !next.includes(p));
+  done.splice(0, done.length, ...next);
+
+  const grid = $('#wall .grid:not(.grid-pinned)');
+  const pin = getPin();
+  if (!grid || !next.length || [...added, ...removed].some((p) => p.id === pin)) {
+    // the wall's layout changes (first card, last card, the pinned one): draw it again, keeping the search
+    const typing = document.activeElement?.matches('#wall .search input');
+    renderWall();
+    if (typing) $('#wall .search input').focus();
+    return;
+  }
+  const wrapsOf = (p) => document.querySelectorAll(`.tile-wrap[data-id="${p.id}"]`);
+  for (const p of removed) wrapsOf(p).forEach((w) => w.remove());
+  for (const p of changed) {
+    wrapsOf(p).forEach((w) => {
+      const tile = tileFor(p);
+      tile.classList.add('no-rise'); // it was already there: no entrance
+      w.replaceWith(tile);
+    });
+  }
+  const order = ordered(next.filter((p) => p.id !== pin || p.id === member?.id));
+  for (const p of added) {
+    const after = order.slice(order.indexOf(p) + 1).map((x) => grid.querySelector(`:scope > .tile-wrap[data-id="${x.id}"]`)).find(Boolean);
+    grid.insertBefore(tileFor(p), after || null);
+  }
+  for (const p of next) updateBadge(p);
+  const count = $('#wall .wall-count');
+  if (count) count.textContent = countText(next.length);
+  applyFilter();
+}
+// several notes in a row (someone saving, then commenting) make one fetch
+let refreshTimer = 0;
+const queueRefresh = () => { clearTimeout(refreshTimer); refreshTimer = setTimeout(refreshWall, 350); };
+onLive('cards', queueRefresh);
+onLive('comments', queueRefresh); // the comment counts on the envelopes
 
 // ---------- open an envelope ----------
 // The envelope flies from the wall to the middle, the seal pops, the flap opens, the card

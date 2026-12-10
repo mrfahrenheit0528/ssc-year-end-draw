@@ -1368,3 +1368,6 @@ select.dark-input option { color: #111; }
 .cm-picker button.on { background: rgba(227, 185, 100, .35); }
 @keyframes cm-pop { from { opacity: 0; transform: translateY(6px) scale(.9); } }
 @media (prefers-reduced-motion: reduce) { .cm-picker { animation: none; } }
+
+/* a tile redrawn by a live update was already on the wall: no entrance animation */
+.tile-wrap.no-rise button.envl { animation: none; }

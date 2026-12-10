@@ -123,7 +123,7 @@ export function renderCard(person, opts = {}) {
   if (!photos.length) return h('div', { class: 'xcard-box' }, card);
 
   // With photos the card has a back: the same card design, with the photos instead of the list.
-  // The button in the bottom-left corner turns it over. Tapping a photo sends a 'photo-open' event.
+  // The peeled-up bottom-right corner turns it over. Tapping a photo sends a 'photo-open' event.
   const back = h('div', { class: `xcard xcard-back card-${d.card}` },
     h('div', { class: 'xcard-label' }, 'Photos'),
     h('div', { class: `xcard-photos n${photos.length}` }, photos.map((p, i) => h('button', {
@@ -133,14 +133,14 @@ export function renderCard(person, opts = {}) {
       p.caption ? h('span', { class: 'xcard-caption' }, p.caption) : null))));
   back.inert = true;
   const box = h('div', { class: 'xcard-box has-back' }, h('div', { class: 'xcard-flip' }, card, back));
-  const label = h('span', {}, 'Photos');
-  const flipBtn = h('button', { class: 'xcard-flipbtn', type: 'button', 'aria-label': 'Turn the card over to see the photos' },
-    icon('flip'), label);
+  const toPhotos = 'Turn the card over to see the photos', toList = 'Turn the card back to the wishlist';
+  const flipBtn = h('button', { class: 'xcard-peel', type: 'button', 'aria-label': toPhotos, title: 'Photos' }, icon('camera'));
   flipBtn.addEventListener('click', () => {
     const flipped = box.classList.toggle('flipped');
     card.inert = flipped; back.inert = !flipped;
-    label.textContent = flipped ? 'Wishlist' : 'Photos';
-    flipBtn.setAttribute('aria-label', flipped ? 'Turn the card back to the wishlist' : 'Turn the card over to see the photos');
+    flipBtn.replaceChildren(icon(flipped ? 'flip' : 'camera'));
+    flipBtn.setAttribute('aria-label', flipped ? toList : toPhotos);
+    flipBtn.title = flipped ? 'Wishlist' : 'Photos';
   });
   box.append(flipBtn);
   return box;

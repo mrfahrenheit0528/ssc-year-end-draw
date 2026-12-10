@@ -332,8 +332,7 @@ function playOpening(stage, env, fromTile, extras) {
   dlg.addEventListener('pointerdown', skip, true);
   dlg.addEventListener('keydown', skipKey, true);
   Promise.all(anims.map((a) => a.finished)).then(() => {
-    // the card ends where it rests anyway; dropping its animations also drops their clip-path,
-    // which would cut off the flip button that sticks out of its corner
+    // the card ends where it rests anyway; dropping its animations also drops their leftover clip-path
     for (const a of card.getAnimations()) a.cancel();
     env.classList.add('opened');
     stop();

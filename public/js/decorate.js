@@ -128,7 +128,7 @@ const isTaken = (name) => !!nicknameKey(name) && takenKeys.has(nicknameKey(name)
 async function loadTaken() {
   try {
     const { people } = await api('/wishlists');
-    takenKeys = new Set(people.filter((p) => p.done && p.id !== member?.id).map((p) => nicknameKey(p.nickname)));
+    takenKeys = new Set(people.filter((p) => p.named && p.id !== member?.id).map((p) => nicknameKey(p.nickname)));
   } catch { /* the server checks again when saving */ }
 }
 

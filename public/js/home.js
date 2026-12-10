@@ -2,6 +2,7 @@ import { $, h, api, toast, fmtDate, countdown, getMe, confirmLogout, startSnow, 
 import { startMusic } from './music.js';
 import { renderTile, renderEnvelope, fitCards } from './cardview.js';
 import { DEFAULT_DESIGN } from './designs.js';
+import { openComments } from './comments.js';
 
 startSnow();
 
@@ -105,6 +106,8 @@ function tileFor(p, i = 0) {
   tilt(tile);
   const wrap = h('div', { class: 'tile-wrap' + (pinned ? ' is-pinned' : '') }, tile);
   wrap.dataset.search = p.nickname.toLowerCase();
+  wrap.dataset.id = p.id;
+  wrap.append(commentBadge(p));
   if (isMe) wrap.append(h('span', { class: 'chip-you' }, 'You'));
   else if (canPin) {
     wrap.append(h('button', {
@@ -116,6 +119,17 @@ function tileFor(p, i = 0) {
     }, pinImg()));
   }
   return wrap;
+}
+
+// a speech bubble with the number of comments, on envelopes that have some
+function commentBadge(p) {
+  return h('span', { class: 'chip-comments', hidden: !p.comments, title: `${p.comments} comment${p.comments === 1 ? '' : 's'}` },
+    icon('comment'), String(p.comments || 0));
+}
+function updateBadge(p) {
+  for (const wrap of document.querySelectorAll(`.tile-wrap[data-id="${p.id}"]`)) {
+    wrap.querySelector('.chip-comments')?.replaceWith(commentBadge(p));
+  }
 }
 
 function renderWall() {
@@ -172,6 +186,14 @@ function openViewer(p, fromTile) {
         class: 'pill pill-light' + (pinned ? ' on' : ''), type: 'button',
         onclick: () => { togglePin(p); dlg.close(); },
       }, pinImg('pin-small'), pinned ? 'Unpin' : 'Pin as the officer I drew'));
+  // the comment thread opens in a panel beside the card
+  const label = h('span', {});
+  const showCount = (n) => { label.textContent = n ? `Comments · ${n}` : 'Comments'; };
+  showCount(p.comments);
+  actions.append(h('button', {
+    class: 'pill pill-light', type: 'button',
+    onclick: () => openComments(p, me, (n) => { p.comments = n; showCount(n); updateBadge(p); }),
+  }, icon('comment'), label));
   dlg.replaceChildren(closeBtn, stage, actions);
   dlg.showModal();
   fitCards(stage);

@@ -145,7 +145,7 @@ const parseDesign = (raw) => cleanDesign(parseJson(raw, null)) || { ...DEFAULT_D
 function meView(u) {
   return {
     id: u.id, email: u.email, adminId: u.admin_id, name: u.name, nickname: u.nickname,
-    role: u.role, status: u.status, cardDone: !!u.wishlist_done,
+    role: u.role, status: u.status, cardDone: !!u.wishlist_done, nicknameSet: !!u.nickname_set,
   };
 }
 const userById = (id) => db.prepare('SELECT * FROM users WHERE id = ?').get(id);
@@ -289,10 +289,12 @@ route('GET', '/api/music', {}, async () => ({ music: await musicTracks() }));
 route('GET', '/api/wishlists', {}, async () => ({
   partyAt: PARTY_AT,
   music: await musicTracks(),
-  people: db.prepare(`SELECT id, nickname, wishlist, design, wishlist_done FROM users
-                      WHERE role = 'member' ORDER BY nickname COLLATE NOCASE, id`).all()
+  people: db.prepare(`SELECT id, nickname, nickname_set, wishlist, design, wishlist_done,
+                        (SELECT COUNT(*) FROM comments c WHERE c.card_id = users.id) AS comments
+                      FROM users WHERE role = 'member' ORDER BY nickname COLLATE NOCASE, id`).all()
     .map((r) => ({
-      id: r.id, nickname: r.nickname, done: !!r.wishlist_done,
+      id: r.id, nickname: r.nickname, done: !!r.wishlist_done, comments: r.wishlist_done ? r.comments : 0,
+      named: !!(r.wishlist_done || r.nickname_set), // a chosen nickname (others are just first names)
       ...(r.wishlist_done ? parseWishlist(r.wishlist) : { items: [], notes: '' }),
       design: parseDesign(r.design),
     })),
@@ -311,14 +313,75 @@ route('GET', '/api/card', { auth: 'member' }, ({ user }) => ({
   nickname: user.nickname, ...parseWishlist(user.wishlist), design: parseDesign(user.design), done: !!user.wishlist_done,
 }));
 
+// Nicknames are unique among chosen ones (on a card, or picked before commenting). Until then an
+// officer's nickname is just their first name, which doesn't count.
+function checkNickname(nickname, userId) {
+  if (!nickname) fail(400, 'Nickname is required');
+  const key = nicknameKey(nickname);
+  const taken = db.prepare("SELECT nickname FROM users WHERE role = 'member' AND (wishlist_done = 1 OR nickname_set = 1) AND id != ?")
+    .all(userId).some((r) => nicknameKey(r.nickname) === key);
+  if (taken) fail(409, `Someone already uses the nickname “${nickname}”. Please choose another one.`);
+}
+
+// Choose a nickname without making a card yet (needed to comment).
+route('PUT', '/api/nickname', { auth: 'member' }, ({ user, body }) => {
+  const nickname = tidyNickname(text(body.nickname, { max: 30, min: 1, name: 'Nickname' }));
+  checkNickname(nickname, user.id);
+  db.prepare('UPDATE users SET nickname = ?, nickname_set = 1 WHERE id = ?').run(nickname, user.id);
+  return { me: meView(userById(user.id)) };
+});
+
+// ---------------------------------------------------------------- comments
+// Every finished card has a thread: comments, each with replies (one level). Anyone can read them,
+// like the cards; signed-in officers with a chosen nickname can write. Authors delete their own,
+// admins delete any.
+const commentLimit = limiter(30, 10 * 60 * 1000); // per officer
+const doneCard = (id) => db.prepare("SELECT id FROM users WHERE id = ? AND role = 'member' AND wishlist_done = 1").get(Number(id));
+
+route('GET', '/api/comments', { auth: 'optional' }, ({ user, url }) => {
+  const card = doneCard(url.searchParams.get('card'));
+  if (!card) fail(404, 'This card is not available');
+  const isAdmin = user?.role === 'admin';
+  const comments = db.prepare(`SELECT c.id, c.parent_id, c.author_id, c.body, c.created, u.nickname
+    FROM comments c JOIN users u ON u.id = c.author_id WHERE c.card_id = ? ORDER BY c.id`).all(card.id)
+    .map((c) => ({
+      id: c.id, parent: c.parent_id, author: c.nickname, body: c.body, at: c.created,
+      byOwner: c.author_id === card.id, mine: c.author_id === user?.id,
+      canDelete: c.author_id === user?.id || isAdmin,
+    }));
+  return { comments };
+});
+
+route('POST', '/api/comments', { auth: 'member' }, ({ user, body }) => {
+  if (!user.nickname_set) fail(409, 'Choose your nickname first');
+  const card = doneCard(body.card);
+  if (!card) fail(404, 'This card is not available');
+  const text_ = text(body.body, { max: 500, min: 1, name: 'Comment' });
+  let parent = null;
+  if (body.parent != null) {
+    const p = db.prepare('SELECT id, parent_id FROM comments WHERE id = ? AND card_id = ?').get(Number(body.parent), card.id);
+    if (!p) fail(404, 'That comment was deleted');
+    parent = p.parent_id ?? p.id; // a reply to a reply joins the same thread
+  }
+  if (!commentLimit(user.id)) fail(429, 'You’re commenting very fast. Please wait a few minutes.');
+  db.prepare('INSERT INTO comments (card_id, author_id, parent_id, body, created) VALUES (?, ?, ?, ?, ?)')
+    .run(card.id, user.id, parent, text_, Date.now());
+  return { ok: true };
+});
+
+route('POST', '/api/comments/delete', { auth: 'optional' }, ({ user, body }) => {
+  if (!user) fail(401, 'Please sign in');
+  const c = db.prepare('SELECT id, author_id FROM comments WHERE id = ?').get(Number(body.id));
+  if (!c) return { ok: true }; // already gone
+  const isAdmin = user.role === 'admin' && user.status === 'active';
+  if (c.author_id !== user.id && !isAdmin) fail(403, 'You can only delete your own comments');
+  db.prepare('DELETE FROM comments WHERE id = ?').run(c.id); // its replies go with it
+  return { ok: true };
+});
+
 route('PUT', '/api/card', { auth: 'member' }, ({ user, body }) => {
   const nickname = tidyNickname(text(body.nickname, { max: 30, min: 1, name: 'Nickname' }));
-  if (!nickname) fail(400, 'Nickname is required');
-  // Nicknames are unique among finished cards (before that, everyone's is just their first name).
-  const key = nicknameKey(nickname);
-  const taken = db.prepare("SELECT nickname FROM users WHERE role = 'member' AND wishlist_done = 1 AND id != ?").all(user.id)
-    .some((r) => nicknameKey(r.nickname) === key);
-  if (taken) fail(409, `Someone already uses the nickname “${nickname}”. Please choose another one.`);
+  checkNickname(nickname, user.id);
   if (!Array.isArray(body.items)) fail(400, 'Missing wishlist items');
   const items = body.items.map((s) => (typeof s === 'string' ? s.trim() : '')).filter(Boolean);
   if (items.length < 1 || items.length > 5) fail(400, 'Add 1 to 5 wishlist items');
@@ -326,7 +389,7 @@ route('PUT', '/api/card', { auth: 'member' }, ({ user, body }) => {
   const notes = typeof body.notes === 'string' ? body.notes.trim().slice(0, 400) : '';
   const design = cleanDesign(body.design);
   if (!design) fail(400, 'Unknown card design');
-  db.prepare('UPDATE users SET nickname = ?, wishlist = ?, design = ?, wishlist_done = 1 WHERE id = ?')
+  db.prepare('UPDATE users SET nickname = ?, nickname_set = 1, wishlist = ?, design = ?, wishlist_done = 1 WHERE id = ?')
     .run(nickname, JSON.stringify({ items, notes }), JSON.stringify(design), user.id);
   return { me: meView(userById(user.id)) };
 });
@@ -406,6 +469,7 @@ route('POST', '/api/admin/user-reset', { auth: 'admin' }, ({ user, body }) => {
 route('POST', '/api/admin/card-clear', { auth: 'admin' }, ({ body }) => {
   db.prepare("UPDATE users SET wishlist = NULL, design = NULL, wishlist_done = 0 WHERE id = ? AND role = 'member'")
     .run(Number(body.id));
+  db.prepare('DELETE FROM comments WHERE card_id = ?').run(Number(body.id)); // its comments go too
   return { ok: true };
 });
 

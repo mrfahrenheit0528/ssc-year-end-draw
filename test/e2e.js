@@ -180,19 +180,57 @@ try {
     assert.equal((await put(juanCookie, 'juanito')).status, 200, 'your own nickname is fine');
     assert.equal((await put(juanCookie, 'Juanito')).status, 200);
     const d = new DatabaseSync(DB); // put Mia back to "no card yet" for the tests below
-    d.prepare("UPDATE users SET wishlist = NULL, design = NULL, wishlist_done = 0, nickname = 'Mia' WHERE email = 'maria.santos@my.cspc.edu.ph'").run();
+    d.prepare("UPDATE users SET wishlist = NULL, design = NULL, wishlist_done = 0, nickname_set = 0, nickname = 'Mia' WHERE email = 'maria.santos@my.cspc.edu.ph'").run();
     d.close();
   });
   await check('public list shows nicknames only', async () => {
     const { data } = await req('/api/wishlists');
     assert.ok(data.partyAt);
     const j = data.people.find((p) => p.nickname === 'Juanito');
-    assert.deepEqual(Object.keys(j).sort(), ['design', 'done', 'id', 'items', 'nickname', 'notes']);
+    assert.deepEqual(Object.keys(j).sort(), ['comments', 'design', 'done', 'id', 'items', 'named', 'nickname', 'notes']);
     assert.ok(!JSON.stringify(data).includes('@'), 'no emails');
     assert.ok(!JSON.stringify(data).includes('Dela Cruz'), 'no full names');
     const mia = data.people.find((p) => p.nickname === 'Mia');
     assert.equal(mia.done, false); assert.deepEqual(mia.items, []);
     assert.ok(!data.people.some((p) => p.nickname === 'Admin'), 'admins hidden');
+  });
+  await check('comments: threads, nickname first, delete own', async () => {
+    const juanId = (await req('/api/me', { cookie: juanCookie })).data.me.id;
+    const mia = (await googleSignIn({ email: 'maria.santos@my.cspc.edu.ph', hd: 'my.cspc.edu.ph' })).sid;
+    const miaMe = (await req('/api/me', { cookie: mia })).data.me;
+    const post = (cookie, body, parent = null, card = juanId) => req('/api/comments', { cookie, method: 'POST', body: { card, body, parent } });
+    const list = async (cookie) => (await req(`/api/comments?card=${juanId}`, { cookie })).data.comments;
+    assert.deepEqual(await list(), [], 'anyone can read; none yet');
+    assert.equal((await post(null, 'hi')).status, 401);
+    assert.equal(miaMe.nicknameSet, false);
+    assert.equal((await post(mia, 'hi')).status, 409, 'nickname first');
+    const nick = (n) => req('/api/nickname', { cookie: mia, method: 'PUT', body: { nickname: n } });
+    assert.equal((await nick('juanito')).status, 409, 'taken by a card');
+    assert.equal((await nick(' Mimi ')).data.me.nickname, 'Mimi');
+    assert.equal((await post(mia, '')).status, 400);
+    assert.equal((await post(mia, 'x'.repeat(501))).status, 400);
+    assert.equal((await post(mia, 'What size?', null, miaMe.id)).status, 404, 'no thread on a card that is not done');
+    assert.equal((await post(mia, 'What size tumbler?')).status, 200);
+    const top = (await list())[0];
+    assert.equal((await post(juanCookie, '500 ml please', top.id)).status, 200);
+    const reply = (await list()).find((c) => c.parent);
+    assert.equal((await post(mia, 'Got it', reply.id)).status, 200, 'reply to a reply');
+    const all = await list(juanCookie);
+    assert.deepEqual(all.map((c) => [c.author, c.parent === null ? null : 'top']), [['Mimi', null], ['Juanito', 'top'], ['Mimi', 'top']]);
+    assert.ok(all.every((c) => c.parent === null || c.parent === top.id), 'one level only');
+    assert.equal(all[1].byOwner, true); assert.equal(all[1].mine, true); assert.equal(all[0].canDelete, false);
+    assert.ok(!JSON.stringify(all).includes('@'), 'no emails');
+    const del = (cookie, id) => req('/api/comments/delete', { cookie, method: 'POST', body: { id } });
+    assert.equal((await del(mia, reply.id)).status, 403, 'not yours');
+    assert.equal((await del(juanCookie, reply.id)).status, 200);
+    assert.equal((await list()).length, 2);
+    assert.equal((await req('/api/wishlists')).data.people.find((p) => p.id === juanId).comments, 2);
+    assert.equal((await del(mia, top.id)).status, 200);
+    assert.equal((await list()).length, 0, 'replies go with their comment');
+    // put Mia back to "no nickname chosen" for the tests below
+    const d = new DatabaseSync(DB);
+    d.prepare("UPDATE users SET nickname_set = 0, nickname = 'Mia' WHERE email = 'maria.santos@my.cspc.edu.ph'").run();
+    d.close();
   });
   await check('second sign-in goes home (card done)', async () => {
     assert.equal((await googleSignIn(juan)).location, '/');
@@ -217,6 +255,15 @@ try {
   });
   await check('officers cannot use admin routes', async () => {
     assert.equal((await req('/api/admin/overview', { cookie: juanCookie })).status, 403);
+  });
+  await check('admins can delete any comment, but not post', async () => {
+    const juanId = (await req('/api/me', { cookie: juanCookie })).data.me.id;
+    await req('/api/comments', { cookie: juanCookie, method: 'POST', body: { card: juanId, body: 'oops' } });
+    const c = (await req(`/api/comments?card=${juanId}`, { cookie: admin })).data.comments[0];
+    assert.equal(c.canDelete, true);
+    assert.equal((await req('/api/comments', { cookie: admin, method: 'POST', body: { card: juanId, body: 'hi' } })).status, 403);
+    assert.equal((await req('/api/comments/delete', { cookie: admin, method: 'POST', body: { id: c.id } })).status, 200);
+    assert.equal((await req(`/api/comments?card=${juanId}`)).data.comments.length, 0);
   });
   await check('overview', async () => {
     const { data } = await req('/api/admin/overview', { cookie: admin });

@@ -50,6 +50,26 @@ db.exec(`
   );
 `);
 
+// Added after launch: whether the officer has chosen their nickname (on their card, or before their
+// first comment). Until then it is just their first name, which may clash with someone's chosen one.
+if (!db.prepare("SELECT 1 FROM pragma_table_info('users') WHERE name = 'nickname_set'").get()) {
+  db.exec('ALTER TABLE users ADD COLUMN nickname_set INTEGER NOT NULL DEFAULT 0');
+  db.exec('UPDATE users SET nickname_set = 1 WHERE wishlist_done = 1');
+}
+
+// Comments on a card. One level of replies: a reply's parent is always a top-level comment.
+db.exec(`
+  CREATE TABLE IF NOT EXISTS comments (
+    id        INTEGER PRIMARY KEY,
+    card_id   INTEGER NOT NULL REFERENCES users(id) ON DELETE CASCADE,     -- whose card
+    author_id INTEGER NOT NULL REFERENCES users(id) ON DELETE CASCADE,
+    parent_id INTEGER REFERENCES comments(id) ON DELETE CASCADE,         -- NULL for a top-level comment
+    body      TEXT NOT NULL,
+    created   INTEGER NOT NULL
+  );
+  CREATE INDEX IF NOT EXISTS comments_card ON comments(card_id, id);
+`);
+
 const DEFAULTS = {
   server_secret: () => crypto.randomBytes(32).toString('base64url'),
 };

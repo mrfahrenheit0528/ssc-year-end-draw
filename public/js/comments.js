@@ -1,0 +1,196 @@
+// The comment thread of a card: comments with one level of replies, shown in a panel beside the
+// card (a sheet from the bottom on phones). Signed-in officers post under their nickname; those
+// without a card yet choose a nickname first. Authors delete their own comments, admins any.
+import { $, h, api, toast, icon, ask, setBusy } from './ui.js';
+
+const MAX = 500;
+
+// "just now", "5 min ago", "3 h ago", "Dec 12"
+function ago(ts) {
+  const s = (Date.now() - ts) / 1000;
+  if (s < 60) return 'just now';
+  if (s < 3600) return `${Math.floor(s / 60)} min ago`;
+  if (s < 86400) return `${Math.floor(s / 3600)} h ago`;
+  return new Date(ts).toLocaleDateString('en-PH', { month: 'short', day: 'numeric' });
+}
+
+// A little round badge with the first letter, in a colour picked from the name.
+const HUES = [355, 20, 42, 140, 165, 200, 222, 262, 295, 330];
+function avatar(name) {
+  let n = 0;
+  for (const ch of name) n = (n * 31 + ch.codePointAt(0)) >>> 0;
+  const el = h('span', { class: 'cm-avatar', 'aria-hidden': 'true' }, [...name.trim()][0]?.toUpperCase() || '?');
+  el.style.setProperty('--hue', HUES[n % HUES.length]);
+  return el;
+}
+
+// person: the card's owner ({ id, nickname }). me: from getMe() (or null); it is updated when the
+// officer chooses a nickname. onCount(n) is told the new number of comments after each change.
+export function openComments(person, me, onCount = () => {}) {
+  const dlg = $('#comments');
+  const member = me?.role === 'member' ? me : null;
+  const isOwner = member?.id === person.id;
+  let replyTo = null; // the comment being replied to
+
+  // the list takes the focus when the panel opens (not the close button, and no keyboard popping up on phones)
+  const list = h('div', { class: 'cm-list', 'aria-live': 'polite', tabindex: '-1', autofocus: true }, h('p', { class: 'cm-empty' }, 'Loading comments…'));
+  const foot = h('div', { class: 'cm-foot' });
+
+  dlg.replaceChildren(
+    h('header', { class: 'cm-head' },
+      h('div', {},
+        h('h2', {}, 'Comments'),
+        h('p', {}, isOwner ? 'On your wishlist' : `On ${person.nickname}’s wishlist`)),
+      h('button', { class: 'dlg-close', type: 'button', 'aria-label': 'Close comments', onclick: () => dlg.close() }, icon('close'))),
+    list, foot);
+  if (!dlg.open) dlg.showModal();
+
+  // ---------- the thread ----------
+  let comments = [];
+  async function load(scrollToId) {
+    try {
+      comments = (await api(`/comments?card=${person.id}`)).comments;
+    } catch (e) {
+      list.replaceChildren(h('p', { class: 'cm-empty' }, e.message));
+      return;
+    }
+    onCount(comments.length);
+    if (replyTo && !comments.some((c) => c.id === replyTo.id)) setReply(null);
+    const tops = comments.filter((c) => !c.parent);
+    if (!tops.length) {
+      list.replaceChildren(h('p', { class: 'cm-empty' },
+        isOwner ? 'No comments yet. Officers can ask you about your wishlist here.'
+          : `No comments yet. Ask ${person.nickname} about their wishlist!`));
+      return;
+    }
+    list.replaceChildren(...tops.map((c) => h('div', { class: 'cm-thread' },
+      item(c),
+      h('div', { class: 'cm-replies' }, comments.filter((r) => r.parent === c.id).map((r) => item(r, c))))));
+    if (scrollToId) list.querySelector(`[data-id="${scrollToId}"]`)?.scrollIntoView({ block: 'nearest', behavior: 'smooth' });
+  }
+
+  function item(c, top = null) {
+    const el = h('article', { class: 'cm' + (top ? ' cm-reply' : '') + (c.mine ? ' is-mine' : '') },
+      avatar(c.author),
+      h('div', { class: 'cm-main' },
+        h('div', { class: 'cm-meta' },
+          h('b', {}, c.author),
+          c.byOwner ? h('span', { class: 'cm-tag' }, 'Wishlist owner') : null,
+          h('time', { datetime: new Date(c.at).toISOString(), title: new Date(c.at).toLocaleString('en-PH') }, ago(c.at))),
+        h('p', { class: 'cm-text' }, c.body),
+        h('div', { class: 'cm-actions' },
+          member?.nicknameSet ? h('button', { type: 'button', onclick: () => setReply(top || c, c) }, icon('reply'), 'Reply') : null,
+          c.canDelete ? h('button', { type: 'button', class: 'cm-del', onclick: () => remove(c) }, icon('trash'), 'Delete') : null)));
+    el.dataset.id = c.id;
+    return el;
+  }
+
+  async function remove(c) {
+    const replies = comments.filter((r) => r.parent === c.id).length;
+    const ok = await ask({
+      title: 'Delete this comment?',
+      text: replies ? `Its ${replies === 1 ? 'reply goes' : `${replies} replies go`} with it.` : 'This can’t be undone.',
+      yes: 'Delete', icon: 'trash', danger: true,
+    });
+    if (!ok) return;
+    try {
+      await api('/comments/delete', { method: 'POST', body: { id: c.id } });
+      load();
+    } catch (e) { toast(e.message, 'error'); }
+  }
+
+  // ---------- writing ----------
+  const chip = h('div', { class: 'cm-replying', hidden: true });
+  const input = h('textarea', { class: 'cm-input', rows: '1', maxlength: String(MAX), placeholder: 'Write a comment…', 'aria-label': 'Write a comment' });
+  const send = h('button', { class: 'cm-send', type: 'submit', 'aria-label': 'Send', disabled: true }, icon('send'));
+  const count = h('span', { class: 'cm-count' });
+
+  // thread: the top comment the reply goes under; to: the comment being answered (for the label)
+  function setReply(thread, to = thread) {
+    replyTo = thread;
+    chip.hidden = !thread;
+    if (thread) {
+      chip.replaceChildren(icon('reply'), 'Replying to ', h('b', {}, to.author),
+        h('button', { type: 'button', 'aria-label': 'Cancel reply', onclick: () => setReply(null) }, icon('close')));
+      input.placeholder = `Reply to ${to.author}…`;
+      input.focus();
+    } else input.placeholder = 'Write a comment…';
+  }
+
+  const grow = () => {
+    input.style.height = 'auto';
+    input.style.height = Math.min(input.scrollHeight, 140) + 'px';
+    input.style.overflowY = input.scrollHeight > 140 ? 'auto' : 'hidden'; // a scrollbar only once it's that long
+    send.disabled = !input.value.trim();
+    count.textContent = input.value.length > MAX - 100 ? `${input.value.length} / ${MAX}` : '';
+  };
+  input.addEventListener('input', grow);
+  input.addEventListener('keydown', (e) => { // Ctrl/Cmd + Enter sends; Enter alone is a new line
+    if (e.key === 'Enter' && (e.ctrlKey || e.metaKey)) { e.preventDefault(); form.requestSubmit(); }
+  });
+
+  const form = h('form', { class: 'cm-form' }, chip, h('div', { class: 'cm-row' }, input, send), count);
+  form.addEventListener('submit', async (e) => {
+    e.preventDefault();
+    const body = input.value.trim();
+    if (!body) return;
+    send.disabled = true;
+    try {
+      await api('/comments', { method: 'POST', body: { card: person.id, parent: replyTo?.id ?? null, body } });
+      input.value = '';
+      grow();
+      const thread = replyTo;
+      setReply(null);
+      await load();
+      // show the new comment: the last one in its thread, or the last thread
+      const target = thread ? list.querySelector(`[data-id="${thread.id}"]`)?.parentElement.querySelector('.cm-replies > :last-child')
+        : list.querySelector('.cm-thread:last-child');
+      target?.scrollIntoView({ block: 'nearest', behavior: 'smooth' });
+    } catch (err) {
+      toast(err.message, 'error');
+      grow();
+    }
+  });
+
+  // Officers without a card choose their nickname once; it becomes their card's nickname too.
+  function nicknameForm() {
+    const nick = h('input', { class: 'cm-input cm-nick', maxlength: '30', placeholder: 'Your nickname', 'aria-label': 'Your nickname', value: member.nickname || '' });
+    const save = h('button', { class: 'btn btn-primary', type: 'submit' }, 'Save');
+    const f = h('form', { class: 'cm-form cm-setnick' },
+      h('p', {}, h('b', {}, 'Choose your nickname to comment.'), ' Everyone sees it, and it will be your card’s nickname too.'),
+      h('div', { class: 'cm-row' }, nick, save));
+    f.addEventListener('submit', async (e) => {
+      e.preventDefault();
+      setBusy(save, true, 'Saving…');
+      try {
+        const r = await api('/nickname', { method: 'PUT', body: { nickname: nick.value } });
+        Object.assign(member, r.me);
+        toast(`You’re “${r.me.nickname}” now`, 'ok');
+        renderFoot();
+        load();
+      } catch (err) {
+        setBusy(save, false);
+        toast(err.message, 'error');
+      }
+    });
+    return f;
+  }
+
+  function renderFoot() {
+    if (member?.nicknameSet) {
+      foot.replaceChildren(form);
+      grow();
+    } else if (member) {
+      foot.replaceChildren(nicknameForm());
+    } else if (me?.role === 'admin') {
+      foot.replaceChildren(h('p', { class: 'cm-note' }, 'Admins can delete comments but don’t post.'));
+    } else {
+      foot.replaceChildren(h('p', { class: 'cm-note' },
+        h('a', { href: '/signin' }, 'Sign in'), ' with your CSPC account to join the conversation.'));
+    }
+  }
+
+  setReply(null);
+  renderFoot();
+  load();
+}

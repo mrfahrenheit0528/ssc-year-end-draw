@@ -73,6 +73,17 @@ db.exec(`
   CREATE INDEX IF NOT EXISTS comments_card ON comments(card_id, id);
 `);
 
+// Reactions to comments: one per officer per comment (choosing another replaces it).
+db.exec(`
+  CREATE TABLE IF NOT EXISTS reactions (
+    comment_id INTEGER NOT NULL REFERENCES comments(id) ON DELETE CASCADE,
+    user_id    INTEGER NOT NULL REFERENCES users(id) ON DELETE CASCADE,
+    kind       TEXT NOT NULL,      -- heart, haha, wow, sad, like, gift
+    created    INTEGER NOT NULL,
+    PRIMARY KEY (comment_id, user_id)
+  );
+`);
+
 // Photos on the back of a card (up to 4). The id is random and is also the file name.
 db.exec(`
   CREATE TABLE IF NOT EXISTS photos (

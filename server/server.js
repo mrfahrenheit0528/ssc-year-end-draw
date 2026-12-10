@@ -366,10 +366,29 @@ route('PUT', '/api/nickname', { auth: 'member' }, ({ user, body }) => {
 const commentLimit = limiter(30, 10 * 60 * 1000); // per officer
 const doneCard = (id) => db.prepare("SELECT id FROM users WHERE id = ? AND role = 'member' AND wishlist_done = 1").get(Number(id));
 
+// Reactions: one per officer per comment, from a small set. The client shows them as emoji.
+const REACTIONS = ['heart', 'haha', 'wow', 'sad', 'like', 'gift'];
+const reactLimit = limiter(120, 10 * 60 * 1000);
+// { commentId: [{ kind, count, names, mine }] } for the given comments, in the order of REACTIONS
+function reactionsFor(where, arg, userId) {
+  const out = {};
+  const rows = db.prepare(`SELECT r.comment_id, r.kind, r.user_id, u.nickname FROM reactions r
+    JOIN comments c ON c.id = r.comment_id JOIN users u ON u.id = r.user_id WHERE ${where} ORDER BY r.created`).all(arg);
+  for (const r of rows) {
+    const list = (out[r.comment_id] ??= []);
+    let g = list.find((x) => x.kind === r.kind);
+    if (!g) list.push(g = { kind: r.kind, count: 0, names: [], mine: false });
+    g.count++; g.names.push(r.nickname); if (r.user_id === userId) g.mine = true;
+  }
+  for (const k in out) out[k].sort((a, b) => REACTIONS.indexOf(a.kind) - REACTIONS.indexOf(b.kind));
+  return out;
+}
+
 route('GET', '/api/comments', { auth: 'optional' }, ({ user, url }) => {
   const card = doneCard(url.searchParams.get('card'));
   if (!card) fail(404, 'This card is not available');
   const isAdmin = user?.role === 'admin';
+  const reactions = reactionsFor('c.card_id = ?', card.id, user?.id);
   const comments = db.prepare(`SELECT c.id, c.parent_id, c.author_id, c.body, c.created, u.nickname, u.design, u.wishlist_done
     FROM comments c JOIN users u ON u.id = c.author_id WHERE c.card_id = ? ORDER BY c.id`).all(card.id)
     .map((c) => ({
@@ -378,6 +397,7 @@ route('GET', '/api/comments', { auth: 'optional' }, ({ user, url }) => {
       style: c.wishlist_done ? (({ font, color }) => ({ font, color }))(parseDesign(c.design)) : null,
       byOwner: c.author_id === card.id, mine: c.author_id === user?.id,
       canDelete: c.author_id === user?.id || isAdmin,
+      reactions: reactions[c.id] || [],
     }));
   return { comments };
 });
@@ -397,6 +417,24 @@ route('POST', '/api/comments', { auth: 'member' }, ({ user, body }) => {
   db.prepare('INSERT INTO comments (card_id, author_id, parent_id, body, created) VALUES (?, ?, ?, ?, ?)')
     .run(card.id, user.id, parent, text_, Date.now());
   return { ok: true };
+});
+
+// React to a comment: the same reaction again (or kind: null) takes it back; another replaces it.
+route('POST', '/api/comments/react', { auth: 'member' }, ({ user, body }) => {
+  if (!user.nickname_set) fail(409, 'Choose your nickname first');
+  const c = db.prepare('SELECT id, card_id FROM comments WHERE id = ?').get(Number(body.id));
+  if (!c || !doneCard(c.card_id)) fail(404, 'That comment was deleted');
+  const kind = body.kind ?? null;
+  if (kind !== null && !REACTIONS.includes(kind)) fail(400, 'Unknown reaction');
+  if (!reactLimit(user.id)) fail(429, 'You’re reacting very fast. Please wait a few minutes.');
+  const had = db.prepare('SELECT kind FROM reactions WHERE comment_id = ? AND user_id = ?').get(c.id, user.id)?.kind;
+  if (kind === null || kind === had) {
+    db.prepare('DELETE FROM reactions WHERE comment_id = ? AND user_id = ?').run(c.id, user.id);
+  } else {
+    db.prepare(`INSERT INTO reactions (comment_id, user_id, kind, created) VALUES (?, ?, ?, ?)
+      ON CONFLICT (comment_id, user_id) DO UPDATE SET kind = excluded.kind, created = excluded.created`).run(c.id, user.id, kind, Date.now());
+  }
+  return { reactions: reactionsFor('r.comment_id = ?', c.id, user.id)[c.id] || [] };
 });
 
 route('POST', '/api/comments/delete', { auth: 'optional' }, ({ user, body }) => {

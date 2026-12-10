@@ -284,6 +284,32 @@ try {
     d.prepare("UPDATE users SET nickname_set = 0, nickname = 'Mia' WHERE email = 'maria.santos@my.cspc.edu.ph'").run();
     d.close();
   });
+  await check('reactions: one per officer, toggle, replace, names', async () => {
+    const juanId = (await req('/api/me', { cookie: juanCookie })).data.me.id;
+    const mia = (await googleSignIn({ email: 'maria.santos@my.cspc.edu.ph', hd: 'my.cspc.edu.ph' })).sid;
+    assert.equal((await req('/api/comments', { cookie: juanCookie, method: 'POST', body: { card: juanId, body: 'Size M please' } })).status, 200);
+    const list = async (cookie) => (await req(`/api/comments?card=${juanId}`, { cookie })).data.comments;
+    const id = (await list())[0].id;
+    const react = (cookie, kind) => req('/api/comments/react', { cookie, method: 'POST', body: { id, kind } });
+    assert.equal((await react(null, 'heart')).status, 401);
+    assert.equal((await react(mia, 'heart')).status, 409, 'nickname first');
+    await req('/api/nickname', { cookie: mia, method: 'PUT', body: { nickname: 'Mimi' } });
+    assert.equal((await react(mia, 'poop')).status, 400, 'only the set ones');
+    assert.deepEqual((await react(mia, 'heart')).data.reactions, [{ kind: 'heart', count: 1, names: ['Mimi'], mine: true }]);
+    await react(juanCookie, 'haha');
+    assert.equal((await react(mia, 'like')).data.reactions.find((r) => r.kind === 'like').count, 1, 'replaced');
+    let r = (await list(juanCookie))[0].reactions;
+    assert.deepEqual(r.map((x) => [x.kind, x.count, x.mine]), [['haha', 1, true], ['like', 1, false]], 'no heart left; in order');
+    assert.deepEqual((await list())[0].reactions.map((x) => x.names), [['Juanito'], ['Mimi']], 'anyone can see who reacted');
+    assert.ok(!JSON.stringify(r).includes('@'));
+    assert.deepEqual((await react(mia, 'like')).data.reactions.map((x) => x.kind), ['haha'], 'same again takes it back');
+    await req('/api/comments/delete', { cookie: juanCookie, method: 'POST', body: { id } });
+    assert.equal((await react(juanCookie, 'heart')).status, 404, 'deleted comment');
+    const d = new DatabaseSync(DB);
+    assert.equal(d.prepare('SELECT COUNT(*) AS n FROM reactions').get().n, 0, 'reactions go with their comment');
+    d.prepare("UPDATE users SET nickname_set = 0, nickname = 'Mia' WHERE email = 'maria.santos@my.cspc.edu.ph'").run();
+    d.close();
+  });
   await check('second sign-in goes home (card done)', async () => {
     assert.equal((await googleSignIn(juan)).location, '/');
   });

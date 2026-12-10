@@ -6,6 +6,17 @@ import { FONTS, COLORS, DEFAULT_DESIGN } from './designs.js';
 import { isLight } from './cardview.js';
 
 const MAX = 500;
+// the reactions, in the order the server keeps them
+const REACTIONS = [['heart', '❤️', 'Love'], ['haha', '😂', 'Haha'], ['wow', '😮', 'Wow'], ['sad', '😢', 'Sad'], ['like', '👍', 'Like'], ['gift', '🎁', 'Gift']];
+const EMOJI = Object.fromEntries(REACTIONS.map(([k, e]) => [k, e]));
+const LABEL = Object.fromEntries(REACTIONS.map(([k, , l]) => [k, l]));
+
+// "Mia", "Mia and Raf", "Mia, Raf and 3 others"
+function who(names) {
+  if (names.length <= 1) return names[0] || '';
+  if (names.length <= 3) return names.slice(0, -1).join(', ') + ' and ' + names.at(-1);
+  return names.slice(0, 2).join(', ') + ` and ${names.length - 2} others`;
+}
 
 // "just now", "5 min ago", "3 h ago", "Dec 12"
 function ago(ts) {
@@ -83,11 +94,75 @@ export function openComments(person, me, onCount = () => {}) {
           c.byOwner ? h('span', { class: 'cm-tag' }, 'Wishlist owner') : null,
           h('time', { datetime: new Date(c.at).toISOString(), title: new Date(c.at).toLocaleString('en-PH') }, ago(c.at))),
         h('p', { class: 'cm-text' }, c.body),
+        reactRow(c),
         h('div', { class: 'cm-actions' },
           member?.nicknameSet ? h('button', { type: 'button', onclick: () => setReply(top || c, c) }, icon('reply'), 'Reply') : null,
+          member?.nicknameSet ? reactButton(c) : null,
           c.canDelete ? h('button', { type: 'button', class: 'cm-del', onclick: () => remove(c) }, icon('trash'), 'Delete') : null)));
     el.dataset.id = c.id;
     return el;
+  }
+
+  // ---------- reactions ----------
+  // The counts under a comment. Tapping one of them adds or takes back that reaction.
+  function reactRow(c) {
+    const row = h('div', { class: 'cm-reacts' }, c.reactions.map((r) => {
+      const label = `${LABEL[r.kind]}: ${who(r.names)}`;
+      return h('button', {
+        class: 'cm-react' + (r.mine ? ' is-mine' : ''), type: 'button', title: label, 'aria-label': label,
+        'aria-pressed': String(r.mine), disabled: !member?.nicknameSet,
+        onclick: () => react(c, r.kind),
+      }, h('span', { class: 'cm-emoji' }, EMOJI[r.kind]), String(r.count));
+    }));
+    row.dataset.for = c.id;
+    return row;
+  }
+
+  // The React button opens a little row of emoji above it.
+  function reactButton(c) {
+    const mine = c.reactions.find((r) => r.mine);
+    const btn = h('button', { type: 'button', class: 'cm-react-btn' + (mine ? ' on' : ''), 'aria-haspopup': 'true', 'aria-expanded': 'false' },
+      mine ? h('span', { class: 'cm-emoji' }, EMOJI[mine.kind]) : icon('smile'), mine ? LABEL[mine.kind] : 'React');
+    btn.addEventListener('click', (e) => { e.stopPropagation(); togglePicker(btn, c); });
+    return h('span', { class: 'cm-react-wrap' }, btn);
+  }
+
+  let picker = null;
+  function closePicker() {
+    if (!picker) return;
+    picker.previousElementSibling?.setAttribute('aria-expanded', 'false');
+    picker.remove(); picker = null;
+  }
+  function togglePicker(btn, c) {
+    const wasFor = picker?.dataset.for;
+    closePicker();
+    if (wasFor === String(c.id)) return;
+    const mine = c.reactions.find((r) => r.mine)?.kind;
+    picker = h('div', { class: 'cm-picker', role: 'group', 'aria-label': 'Reactions' }, REACTIONS.map(([kind, emoji, label]) =>
+      h('button', { type: 'button', class: kind === mine ? 'on' : '', title: label, 'aria-label': label, onclick: () => { closePicker(); react(c, kind); } }, emoji)));
+    picker.dataset.for = c.id;
+    btn.after(picker);
+    btn.setAttribute('aria-expanded', 'true');
+    picker.querySelector('button').focus({ preventScroll: true });
+  }
+  // the panel is reused for every card: these listeners go when it closes
+  const off = new AbortController();
+  dlg.addEventListener('click', (e) => { if (picker && !picker.contains(e.target)) closePicker(); }, { signal: off.signal });
+  dlg.addEventListener('keydown', (e) => { if (e.key === 'Escape' && picker) { e.preventDefault(); e.stopPropagation(); closePicker(); } }, { capture: true, signal: off.signal });
+  dlg.addEventListener('close', () => { closePicker(); off.abort(); }, { once: true });
+
+  async function react(c, kind) {
+    try {
+      const r = await api('/comments/react', { method: 'POST', body: { id: c.id, kind } });
+      c.reactions = r.reactions;
+      // redraw just this comment (keeps the scroll and everything else as it is)
+      const old = list.querySelector(`article[data-id="${c.id}"]`);
+      const top = c.parent ? comments.find((x) => x.id === c.parent) : null;
+      old?.replaceWith(item(c, top));
+    } catch (e) {
+      toast(e.message, 'error');
+      if (e.status === 404) load();
+    }
   }
 
   async function remove(c) {

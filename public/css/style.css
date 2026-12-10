@@ -1337,3 +1337,34 @@ select.dark-input option { color: #111; }
 .chip-badge .icon { width: 14px; height: 14px; }
 .wish-link.bad { border-color: #ff8a8f; box-shadow: 0 0 0 3px rgba(255, 110, 116, .25); }
 .wish-link-error { flex-basis: 100%; margin: 0 0 0 calc(16px + .5rem); font-size: .85rem; font-weight: 600; color: #ffb3b6; }
+
+/* ---------- reactions on comments ---------- */
+.cm-reacts { display: flex; flex-wrap: wrap; gap: .35rem; margin: .1rem 0 .4rem; }
+.cm-reacts:empty { display: none; }
+.cm-react {
+  display: inline-flex; align-items: center; gap: .3rem; height: 28px; padding: 0 .6rem 0 .45rem; cursor: pointer;
+  font: 700 .8rem var(--font); color: rgba(240, 244, 255, .85);
+  background: rgba(255, 255, 255, .08); border: 1px solid rgba(255, 255, 255, .14); border-radius: 999px;
+  transition: background .15s, border-color .15s, transform .15s;
+}
+.cm-react:not(:disabled):hover { background: rgba(255, 255, 255, .14); transform: translateY(-1px); }
+.cm-react:disabled { cursor: default; }
+.cm-react.is-mine { color: #fff; background: rgba(227, 185, 100, .22); border-color: var(--gold); }
+.cm-emoji { font-size: 1rem; line-height: 1; font-family: 'Segoe UI Emoji', 'Apple Color Emoji', 'Noto Color Emoji', sans-serif; }
+.cm-react-wrap { position: relative; display: inline-flex; }
+.cm-actions .cm-react-btn.on { color: var(--gold); }
+.cm-actions .cm-react-btn .cm-emoji { font-size: .95rem; }
+.cm-picker {
+  position: absolute; left: -.4rem; bottom: calc(100% + .35rem); z-index: 5; display: flex; gap: .1rem; padding: .3rem;
+  background: #fff; border-radius: 999px; box-shadow: 0 10px 28px rgba(3, 10, 30, .45);
+  animation: cm-pop .18s cubic-bezier(.3, .7, .3, 1.3);
+}
+.cm-picker button {
+  display: grid; place-items: center; width: 38px; height: 38px; padding: 0; cursor: pointer;
+  font-size: 1.35rem; line-height: 1; font-family: 'Segoe UI Emoji', 'Apple Color Emoji', 'Noto Color Emoji', sans-serif;
+  background: none; border: 0; border-radius: 50%; transition: transform .15s, background .15s;
+}
+.cm-picker button:hover, .cm-picker button:focus-visible { transform: scale(1.25) translateY(-2px); outline: none; }
+.cm-picker button.on { background: rgba(227, 185, 100, .35); }
+@keyframes cm-pop { from { opacity: 0; transform: translateY(6px) scale(.9); } }
+@media (prefers-reduced-motion: reduce) { .cm-picker { animation: none; } }

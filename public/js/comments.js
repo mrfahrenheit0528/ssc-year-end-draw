@@ -2,7 +2,7 @@
 // card (a sheet from the bottom on phones). Signed-in officers post under their nickname; those
 // without a card yet choose a nickname first. Authors delete their own comments, admins any.
 import { $, h, api, toast, icon, ask, setBusy } from './ui.js';
-import { FONTS, COLORS } from './designs.js';
+import { FONTS, COLORS, DEFAULT_DESIGN } from './designs.js';
 import { isLight } from './cardview.js';
 
 const MAX = 500;
@@ -16,26 +16,13 @@ function ago(ts) {
   return new Date(ts).toLocaleDateString('en-PH', { month: 'short', day: 'numeric' });
 }
 
-// A little round badge with the first letter, in a colour picked from the name.
-const HUES = [355, 20, 42, 140, 165, 200, 222, 262, 295, 330];
-function avatar(c) {
-  const name = c.author;
-  let n = 0;
-  for (const ch of name) n = (n * 31 + ch.codePointAt(0)) >>> 0;
-  const el = h('span', { class: 'cm-avatar', 'aria-hidden': 'true' }, [...name.trim()][0]?.toUpperCase() || '?');
-  el.style.setProperty('--hue', HUES[n % HUES.length]);
-  // officers with a card: the badge takes their nickname colour (unless it's too pale to show white on)
-  const color = c.style && COLORS.find((x) => x.id === c.style.color);
-  if (color && !isLight(color.hex)) el.style.background = color.hex;
-  return el;
-}
-
 // The nickname as the author styled it on their card: their font and colour, on a little paper
-// label like the one on their envelope (a dark label for a light colour). Without a card: plain.
+// label like the one on their envelope (a dark label for a light colour). Officers without a card
+// yet get the default style a new card starts with.
 function nameTag(c) {
-  const font = c.style && FONTS.find((f) => f.id === c.style.font);
-  const color = c.style && COLORS.find((x) => x.id === c.style.color);
-  if (!font || !color) return h('b', { class: 'cm-name' }, c.author);
+  const style = c.style || DEFAULT_DESIGN;
+  const font = FONTS.find((f) => f.id === style.font) || FONTS.find((f) => f.id === DEFAULT_DESIGN.font);
+  const color = COLORS.find((x) => x.id === style.color) || COLORS.find((x) => x.id === DEFAULT_DESIGN.color);
   const tag = h('span', { class: 'cm-name cm-name-styled' + (isLight(color.hex) ? ' is-dark' : '') }, c.author);
   tag.style.setProperty('--nick-font', font.family);
   tag.style.setProperty('--nick-scale', font.scale);
@@ -90,7 +77,6 @@ export function openComments(person, me, onCount = () => {}) {
 
   function item(c, top = null) {
     const el = h('article', { class: 'cm' + (top ? ' cm-reply' : '') + (c.mine ? ' is-mine' : '') },
-      avatar(c),
       h('div', { class: 'cm-main' },
         h('div', { class: 'cm-meta' },
           nameTag(c),

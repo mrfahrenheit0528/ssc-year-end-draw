@@ -107,7 +107,7 @@ function tileFor(p, i = 0) {
   const wrap = h('div', { class: 'tile-wrap' + (pinned ? ' is-pinned' : '') }, tile);
   wrap.dataset.search = p.nickname.toLowerCase();
   wrap.dataset.id = p.id;
-  wrap.append(commentBadge(p));
+  wrap.append(badges(p));
   if (isMe) wrap.append(h('span', { class: 'chip-you' }, 'You'));
   else if (canPin) {
     wrap.append(h('button', {
@@ -121,16 +121,49 @@ function tileFor(p, i = 0) {
   return wrap;
 }
 
-// a speech bubble with the number of comments, on envelopes that have some
-function commentBadge(p) {
-  return h('span', { class: 'chip-comments', hidden: !p.comments, title: `${p.comments} comment${p.comments === 1 ? '' : 's'}` },
-    icon('comment'), String(p.comments || 0));
+// little markers on an envelope: it has shop links, photos (with how many), comments (how many)
+function badges(p) {
+  const hasLinks = (p.links || []).some(Boolean);
+  const nPhotos = (p.photos || []).length;
+  const parts = [
+    hasLinks ? h('span', { class: 'chip-badge', title: 'Has shop links' }, icon('link')) : null,
+    nPhotos ? h('span', { class: 'chip-badge', title: `${nPhotos} photo${nPhotos === 1 ? '' : 's'}` }, icon('camera'), String(nPhotos)) : null,
+    p.comments ? h('span', { class: 'chip-badge', title: `${p.comments} comment${p.comments === 1 ? '' : 's'}` }, icon('comment'), String(p.comments)) : null,
+  ].filter(Boolean);
+  return h('span', { class: 'chip-badges', hidden: !parts.length }, parts);
 }
 function updateBadge(p) {
   for (const wrap of document.querySelectorAll(`.tile-wrap[data-id="${p.id}"]`)) {
-    wrap.querySelector('.chip-comments')?.replaceWith(commentBadge(p));
+    wrap.querySelector('.chip-badges')?.replaceWith(badges(p));
   }
 }
+
+// ---------- a photo from the back of a card, full screen ----------
+function openPhoto({ photos, index }) {
+  const dlg = $('#photo-view');
+  let i = index;
+  const img = h('img', { alt: '' });
+  const caption = h('p', { class: 'pv-caption' });
+  const count = h('span', { class: 'pv-count' });
+  const show = () => {
+    img.src = photos[i].url || photos[i].data;
+    caption.textContent = photos[i].caption || '';
+    count.textContent = photos.length > 1 ? `${i + 1} / ${photos.length}` : '';
+  };
+  const step = (d) => { i = (i + d + photos.length) % photos.length; show(); };
+  const many = photos.length > 1;
+  dlg.replaceChildren(
+    h('button', { class: 'dlg-close', type: 'button', 'aria-label': 'Close photo', onclick: () => dlg.close() }, icon('close')),
+    h('figure', { class: 'pv-figure' }, img, caption),
+    many ? h('button', { class: 'arrow pv-prev', type: 'button', 'aria-label': 'Previous photo', onclick: () => step(-1) }, icon('chevronLeft')) : null,
+    many ? h('button', { class: 'arrow pv-next', type: 'button', 'aria-label': 'Next photo', onclick: () => step(1) }, icon('chevronRight')) : null,
+    count);
+  dlg.onkeydown = (e) => { if (many && e.key === 'ArrowLeft') step(-1); if (many && e.key === 'ArrowRight') step(1); };
+  show();
+  dlg.showModal();
+}
+$('#photo-view').addEventListener('click', (e) => { if (e.target === e.currentTarget) e.currentTarget.close(); });
+$('#viewer').addEventListener('photo-open', (e) => openPhoto(e.detail));
 
 function renderWall() {
   const wall = $('#wall');
@@ -298,7 +331,13 @@ function playOpening(stage, env, fromTile, extras) {
   const skipKey = (e) => { if (e.key === 'Enter' || e.key === ' ') skip(e); };
   dlg.addEventListener('pointerdown', skip, true);
   dlg.addEventListener('keydown', skipKey, true);
-  Promise.all(anims.map((a) => a.finished)).then(stop, stop);
+  Promise.all(anims.map((a) => a.finished)).then(() => {
+    // the card ends where it rests anyway; dropping its animations also drops their clip-path,
+    // which would cut off the flip button that sticks out of its corner
+    for (const a of card.getAnimations()) a.cancel();
+    env.classList.add('opened');
+    stop();
+  }, stop);
 }
 
 for (const dlg of document.querySelectorAll('dialog')) {

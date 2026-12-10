@@ -232,9 +232,10 @@ sudo systemctl restart yearend
 
 ## After the event
 
-The server has officers' names, CSPC emails and wishlists. Under the Data Privacy Act, delete what you no longer need after the party (for example, a week after):
+The server has officers' names, CSPC emails, wishlists, comments and card photos. Under the Data Privacy Act, delete what you no longer need after the party (for example, a week after):
 
 ```bash
 sudo systemctl stop yearend
 sudo rm /opt/yearend/app/data/yearend.db*
+sudo rm -r /opt/yearend/app/data/photos
 ```

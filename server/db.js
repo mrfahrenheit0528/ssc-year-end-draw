@@ -8,6 +8,9 @@ const dbPath = process.env.DB_PATH || path.resolve('data', 'yearend.db');
 mkdirSync(path.dirname(dbPath), { recursive: true });
 
 export const db = new DatabaseSync(dbPath);
+// Uploaded photos live next to the database (so deleting the data folder deletes them too).
+export const PHOTO_DIR = path.join(path.dirname(dbPath), 'photos');
+mkdirSync(PHOTO_DIR, { recursive: true });
 
 // Databases from the earlier versions (student-number login) have a different shape.
 const oldShape = db.prepare("SELECT 1 FROM pragma_table_info('users') WHERE name = 'student_id'").get();
@@ -68,6 +71,18 @@ db.exec(`
     created   INTEGER NOT NULL
   );
   CREATE INDEX IF NOT EXISTS comments_card ON comments(card_id, id);
+`);
+
+// Photos on the back of a card (up to 4). The id is random and is also the file name.
+db.exec(`
+  CREATE TABLE IF NOT EXISTS photos (
+    id       TEXT PRIMARY KEY,
+    user_id  INTEGER NOT NULL REFERENCES users(id) ON DELETE CASCADE,
+    position INTEGER NOT NULL,
+    caption  TEXT NOT NULL DEFAULT '',
+    created  INTEGER NOT NULL
+  );
+  CREATE INDEX IF NOT EXISTS photos_user ON photos(user_id, position);
 `);
 
 const DEFAULTS = {

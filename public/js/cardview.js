@@ -1,6 +1,6 @@
 // Draws cards, envelopes and wax seals. All artwork is made here and in style.css
 // (no image files). User text is only ever inserted with textContent.
-import { h } from './ui.js';
+import { h, icon } from './ui.js';
 import { SEALS, find } from './designs.js';
 import { stickerSvg } from './stickers.js';
 
@@ -105,25 +105,61 @@ export function renderCard(person, opts = {}) {
   card.style.setProperty('--nick-font', font.family);
   card.style.setProperty('--nick-scale', font.scale);
   card.style.setProperty('--nick-color', color.hex);
-  const items = (person.items || []).filter(Boolean);
+  // each item with its link (links[i] belongs to items[i]; empty rows are skipped)
+  const items = (person.items || []).map((text, i) => ({ text, link: person.links?.[i] || '' })).filter((x) => x.text && x.text.trim());
   card.append(...[
     h('div', { class: 'xcard-nick' }, person.nickname || 'Your nickname'),
     opts.nameOnly ? null : h('div', { class: 'xcard-label' }, 'Wishlist'),
     opts.nameOnly ? null : opts.skeleton
       ? h('div', { class: 'xcard-skel', 'aria-hidden': 'true' }, h('span'), h('span'), h('span'))
       : items.length
-      ? h('ol', { class: 'xcard-items' }, items.slice(0, opts.maxItems || 5).map((i) => h('li', {}, i)))
+      ? h('ol', { class: 'xcard-items' }, items.slice(0, opts.maxItems || 5).map((x) =>
+        h('li', {}, x.text, opts.links && x.link ? linkChip(x.link) : null)))
       : h('p', { class: 'xcard-empty' }, opts.emptyText || 'Your wishes go here'),
     !opts.nameOnly && person.notes && !opts.hideNotes ? h('p', { class: 'xcard-notes' }, person.notes) : null,
   ].filter(Boolean));
   // The box is what gets sized by the page; the card's sizes (cqw) are relative to it.
-  return h('div', { class: 'xcard-box' }, card);
+  const photos = opts.back ? (person.photos || []) : [];
+  if (!photos.length) return h('div', { class: 'xcard-box' }, card);
+
+  // With photos the card has a back: the same card design, with the photos instead of the list.
+  // The button in the bottom-left corner turns it over. Tapping a photo sends a 'photo-open' event.
+  const back = h('div', { class: `xcard xcard-back card-${d.card}` },
+    h('div', { class: 'xcard-label' }, 'Photos'),
+    h('div', { class: `xcard-photos n${photos.length}` }, photos.map((p, i) => h('button', {
+      class: 'xcard-photo', type: 'button', 'aria-label': p.caption ? `Photo: ${p.caption}` : `Photo ${i + 1}`,
+      onclick: (e) => e.currentTarget.dispatchEvent(new CustomEvent('photo-open', { bubbles: true, detail: { photos, index: i } })),
+    }, h('img', { src: p.url || p.data, alt: '', loading: 'lazy', draggable: 'false' }),
+      p.caption ? h('span', { class: 'xcard-caption' }, p.caption) : null))));
+  back.inert = true;
+  const box = h('div', { class: 'xcard-box has-back' }, h('div', { class: 'xcard-flip' }, card, back));
+  const label = h('span', {}, 'Photos');
+  const flipBtn = h('button', { class: 'xcard-flipbtn', type: 'button', 'aria-label': 'Turn the card over to see the photos' },
+    icon('flip'), label);
+  flipBtn.addEventListener('click', () => {
+    const flipped = box.classList.toggle('flipped');
+    card.inert = flipped; back.inert = !flipped;
+    label.textContent = flipped ? 'Wishlist' : 'Photos';
+    flipBtn.setAttribute('aria-label', flipped ? 'Turn the card back to the wishlist' : 'Turn the card over to see the photos');
+  });
+  box.append(flipBtn);
+  return box;
+}
+
+// The shop link under a wishlist item: just the site's name (the full address is long and noisy).
+function linkChip(raw) {
+  // as typed in the designer it may lack https:// (the server adds it when saving)
+  const href = /^[a-z][a-z0-9+.-]*:/i.test(raw.trim()) ? raw.trim() : 'https://' + raw.trim();
+  let host;
+  try { host = new URL(href).hostname.replace(/^www\./, ''); } catch { return null; }
+  if (!/^https?:/i.test(href) || !host.includes('.')) return null;
+  return h('a', { class: 'xcard-link', href, target: '_blank', rel: 'noopener noreferrer nofollow ugc', title: href }, icon('link'), host);
 }
 
 // Shrinks the writing on cards that are on the page until everything fits on the card
 // (a long wishlist would otherwise run off the bottom). Short wishlists keep the full size.
 export function fitCards(root) {
-  for (const card of root.querySelectorAll('.xcard')) {
+  for (const card of root.querySelectorAll('.xcard:not(.xcard-back)')) {
     if (!card.clientHeight) continue; // not laid out (hidden): nothing to measure
     // Where the writing must end: above the bottom padding (where some cards draw a border or band).
     // Measured from the last line itself, since browsers disagree on what scrollHeight includes.
@@ -180,7 +216,7 @@ export function renderEnvelope(person, opts = {}) {
   label.style.setProperty('--nick-color', color.hex);
   env.append(...[
     h('span', { class: 'envl-back' }),
-    opts.card ? renderCard(person) : null,
+    opts.card ? renderCard(person, { links: true, back: true }) : null,
     h('span', { class: 'envl-front' }),
     h('span', { class: 'envl-flap' },
       h('span', { class: 'flap-out' }, h('span', { class: 'flap-shadow' }), h('span', { class: 'flap-face' })),

@@ -6,6 +6,8 @@ import { CARDS, ENVELOPES, SEALS, FONTS, COLORS, DEFAULT_DESIGN, cleanDesign, ti
 startSnow();
 
 const DRAFT = 'card-draft';
+const PHOTO_DRAFT = 'card-draft-photos'; // kept apart: big, and only rewritten when the photos change
+const MAX_PHOTOS = 4;
 const me = await getMe();
 if (me?.role === 'admin') location.replace('/admin');
 const member = me?.role === 'member' ? me : null;
@@ -13,11 +15,15 @@ const member = me?.role === 'member' ? me : null;
 function loadDraft() {
   try {
     const d = JSON.parse(localStorage.getItem(DRAFT));
-    if (d && typeof d === 'object') return { ...d, design: cleanDesign(d.design) || { ...DEFAULT_DESIGN } };
+    if (d && typeof d === 'object') {
+      let photos = [];
+      try { photos = JSON.parse(localStorage.getItem(PHOTO_DRAFT)) || []; } catch { /* ignore */ }
+      return { links: [], ...d, photos: Array.isArray(photos) ? photos.slice(0, MAX_PHOTOS) : [], design: cleanDesign(d.design) || { ...DEFAULT_DESIGN } };
+    }
   } catch { /* ignore */ }
   return null;
 }
-const blank = () => ({ nickname: member?.nickname || '', items: [], notes: '', design: { ...DEFAULT_DESIGN } });
+const blank = () => ({ nickname: member?.nickname || '', items: [], links: [], notes: '', photos: [], design: { ...DEFAULT_DESIGN } });
 
 let state;
 let editing = false;
@@ -27,8 +33,13 @@ async function save(card, btn) {
   const label = btn?.querySelector('.btn-festive-label');
   if (label) { setBusy(label, true, 'Saving…'); btn.disabled = true; }
   try {
-    await api('/card', { method: 'PUT', body: { nickname: card.nickname, items: card.items.filter(Boolean), notes: card.notes, design: card.design } });
+    await api('/card', { method: 'PUT', body: {
+      nickname: card.nickname, items: card.items, links: card.links || [], notes: card.notes, design: card.design,
+      // photos already saved go by id; new ones as the shrunk JPEG
+      photos: (card.photos || []).map((p) => (p.id ? { id: p.id, caption: p.caption || '' } : { data: p.data, caption: p.caption || '' })),
+    } });
     localStorage.removeItem(DRAFT);
+    localStorage.removeItem(PHOTO_DRAFT);
     location.replace('/?saved=1');
   } catch (e) {
     if (label) { setBusy(label, false); btn.disabled = false; }
@@ -40,7 +51,7 @@ async function save(card, btn) {
 }
 
 function persist() {
-  if (!editing) localStorage.setItem(DRAFT, JSON.stringify(state));
+  if (!editing) localStorage.setItem(DRAFT, JSON.stringify({ ...state, photos: undefined }));
 }
 
 // ---------- the steps ----------
@@ -135,19 +146,100 @@ async function loadTaken() {
 // 2. Wishlist
 function stepWishlist() {
   const examples = ['e.g. A good book (any mystery novel)', 'e.g. Tumbler, black or white', 'e.g. Chocolate or chips', 'Optional', 'Optional'];
+  state.links ??= [];
   const { btn, check } = nextButton(() => state.items.some((s) => s && s.trim()));
-  const inputs = examples.map((ph, i) => {
+  const rows = examples.map((ph, i) => {
     const input = h('input', { class: 'dark-input', maxlength: '150', placeholder: ph, value: state.items[i] || '', autofocus: i === 0, 'aria-label': `Wish ${i + 1}` });
     input.addEventListener('input', () => { state.items[i] = input.value; persist(); check(); });
-    return h('li', {}, h('span', { class: 'wish-no' }, String(i + 1)), input);
+    // an optional shop link, behind the link button so the list stays short
+    const link = h('input', { class: 'dark-input wish-link', type: 'url', inputmode: 'url', maxlength: '1000', placeholder: 'Paste a link (Shopee, Lazada…)', value: state.links[i] || '', 'aria-label': `Link for wish ${i + 1}` });
+    const linkRow = h('div', { class: 'wish-link-row', hidden: !state.links[i] }, icon('link'), link);
+    const toggle = h('button', { class: 'wish-link-btn' + (state.links[i] ? ' on' : ''), type: 'button', title: 'Add a link', 'aria-label': `Add a link to wish ${i + 1}`, 'aria-expanded': String(!!state.links[i]) }, icon('link'));
+    toggle.addEventListener('click', () => {
+      linkRow.hidden = !linkRow.hidden;
+      toggle.setAttribute('aria-expanded', String(!linkRow.hidden));
+      if (!linkRow.hidden) link.focus();
+    });
+    link.addEventListener('input', () => { state.links[i] = link.value.trim(); toggle.classList.toggle('on', !!state.links[i]); persist(); });
+    return h('li', {}, h('div', { class: 'wish-row' }, h('span', { class: 'wish-no' }, String(i + 1)), input, toggle), linkRow);
   });
   const notes = h('textarea', { class: 'dark-input', maxlength: '400', rows: '3', placeholder: 'Sizes, favorite colors, allergies, things you don’t want…', 'aria-label': 'Notes for your Secret Santa' });
   notes.value = state.notes || '';
   notes.addEventListener('input', () => { state.notes = notes.value; persist(); });
   return [...head('What’s on your wishlist?', 'Up to five things. Only the first is required.'),
-    h('div', { class: 'wish-form' }, h('ol', { class: 'wish-list' }, inputs),
-      h('label', { class: 'dark-label' }, 'Notes for your Secret Santa (optional)', notes)),
+    h('div', { class: 'wish-form' }, h('ol', { class: 'wish-list' }, rows),
+      h('label', { class: 'dark-label' }, 'Notes for your Secret Santa (optional)', notes),
+      photoPicker()),
     foot(btn)];
+}
+
+// ---------- photos for the back of the card ----------
+// Each photo is shrunk here before it's kept: at most 1280 px, as a JPEG. That keeps uploads small
+// on mobile data, and drawing it anew leaves out the hidden details phones add (like the location).
+async function shrinkPhoto(file) {
+  let src;
+  try {
+    src = await createImageBitmap(file, { imageOrientation: 'from-image' });
+  } catch {
+    // older browsers: read it as a data: URL (blob: URLs are not allowed by this site's security policy)
+    const url = await new Promise((res, rej) => { const r = new FileReader(); r.onload = () => res(r.result); r.onerror = rej; r.readAsDataURL(file); });
+    src = await new Promise((res, rej) => { const im = new Image(); im.onload = () => res(im); im.onerror = rej; im.src = url; });
+  }
+  const w = src.width, hgt = src.height;
+  for (const [max, q] of [[1280, 0.82], [1024, 0.75], [800, 0.7]]) {
+    const k = Math.min(1, max / Math.max(w, hgt));
+    const c = document.createElement('canvas');
+    c.width = Math.round(w * k); c.height = Math.round(hgt * k);
+    c.getContext('2d').drawImage(src, 0, 0, c.width, c.height);
+    const data = c.toDataURL('image/jpeg', q);
+    if (data.length < 1.1e6) return data; // under ~800 KB
+  }
+  throw new Error('That photo is too large');
+}
+
+function savePhotoDraft() {
+  if (editing) return;
+  try { localStorage.setItem(PHOTO_DRAFT, JSON.stringify(state.photos)); }
+  catch { toast('Your photos are too big to keep in this browser before you sign in. Save your card to keep them.', 'error'); }
+}
+
+function photoPicker() {
+  state.photos ??= [];
+  const grid = h('div', { class: 'photo-grid' });
+  const file = h('input', { type: 'file', accept: 'image/*', multiple: true, hidden: true });
+  const paint = () => {
+    const tiles = state.photos.map((p, i) => {
+      const cap = h('input', { class: 'photo-cap', maxlength: '60', placeholder: 'Caption (optional)', value: p.caption || '', 'aria-label': `Caption for photo ${i + 1}` });
+      cap.addEventListener('input', () => { p.caption = cap.value; savePhotoDraft(); });
+      return h('div', { class: 'photo-tile' },
+        h('img', { src: p.url || p.data, alt: '' }),
+        h('button', { class: 'photo-del', type: 'button', 'aria-label': `Remove photo ${i + 1}`, onclick: () => { state.photos.splice(i, 1); savePhotoDraft(); paint(); } }, icon('close')),
+        cap);
+    });
+    if (state.photos.length < MAX_PHOTOS) {
+      tiles.push(h('button', { class: 'photo-add', type: 'button', onclick: () => file.click() },
+        icon('plus'), h('span', {}, state.photos.length ? 'Add another' : 'Add a photo')));
+    }
+    grid.replaceChildren(...tiles);
+  };
+  file.addEventListener('change', async () => {
+    const picked = [...file.files].slice(0, MAX_PHOTOS - state.photos.length);
+    file.value = '';
+    for (const f of picked) {
+      try {
+        state.photos.push({ data: await shrinkPhoto(f), caption: '' });
+        paint();
+      } catch (e) {
+        toast(e.message || 'That file isn’t a photo this browser can open', 'error');
+      }
+    }
+    savePhotoDraft();
+  });
+  paint();
+  return h('div', { class: 'photo-picker' },
+    h('p', { class: 'dark-label' }, 'Photos for the back of your card (optional)',
+      h('small', {}, 'Up to 4, like the exact item or color you want. Everyone can see them.')),
+    grid, file);
 }
 
 // A picker: big preview with arrows, a label, and a strip of thumbnails.
@@ -179,7 +271,7 @@ function picker({ key, list, preview, thumb, thumbClass = '' }) {
   return { label, arrows, strip, paint };
 }
 
-const cardPreview = () => h('div', { class: 'preview-card' }, renderCard(state, { maxItems: 5 }));
+const cardPreview = () => h('div', { class: 'preview-card' }, renderCard(state, { maxItems: 5, links: true, back: true }));
 const tilePreview = () => h('div', { class: 'preview-tile' }, renderTile(state));
 
 // 3. Card
@@ -282,7 +374,7 @@ if (member && location.hash === '#save' && draft) {
 } else {
   if (member) {
     const card = await api('/card');
-    if (card.done) { editing = true; state = { nickname: card.nickname, items: card.items, notes: card.notes, design: card.design }; }
+    if (card.done) { editing = true; state = { nickname: card.nickname, items: card.items, links: card.links || [], notes: card.notes, photos: card.photos || [], design: card.design }; }
   }
   state ??= draft || blank();
   await loadTaken();

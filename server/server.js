@@ -14,6 +14,7 @@ import { fileURLToPath } from 'node:url';
 import { db, getSetting } from './db.js';
 import { HttpError, fail, text, adminId, addUser, importCsv, resetUser, EMAIL_DOMAINS } from './users.js';
 import { cleanDesign, DEFAULT_DESIGN, tidyNickname, nicknameKey } from '../public/js/designs.js';
+import { photosOf, preparePhotos, savePhotos, deletePhotosOf, servePhoto } from './photos.js';
 
 const ROOT = path.resolve(path.dirname(fileURLToPath(import.meta.url)), '..', 'public');
 const PORT = Number(process.env.PORT || 3000);
@@ -92,7 +93,7 @@ function parseCookies(header = '') {
   return out;
 }
 
-async function readJson(req) {
+async function readJson(req, maxBytes = 64 * 1024) {
   if (!String(req.headers['content-type'] || '').startsWith('application/json')) {
     fail(415, 'Expected JSON');
   }
@@ -100,7 +101,7 @@ async function readJson(req) {
   let size = 0;
   for await (const c of req) {
     size += c.length;
-    if (size > 64 * 1024) fail(413, 'Request too large');
+    if (size > maxBytes) fail(413, 'Request too large');
     chunks.push(c);
   }
   try { return JSON.parse(Buffer.concat(chunks).toString('utf8') || '{}'); } catch { fail(400, 'Bad JSON'); }
@@ -139,7 +140,25 @@ setInterval(() => db.prepare('DELETE FROM sessions WHERE expires < ?').run(Date.
 function parseJson(raw, fallback) {
   try { return JSON.parse(raw) || fallback; } catch { return fallback; }
 }
-const parseWishlist = (raw) => parseJson(raw, { items: [], notes: '' });
+// { items, notes, links }: links[i] is the optional web link for items[i] ('' if none)
+const parseWishlist = (raw) => {
+  const w = parseJson(raw, { items: [], notes: '' });
+  return { items: w.items || [], notes: w.notes || '', links: (w.items || []).map((_, i) => w.links?.[i] || '') };
+};
+
+// A shop link for a wishlist item: only ordinary web addresses. "shopee.ph/..." gets https:// added.
+function cleanLink(v) {
+  let s = typeof v === 'string' ? v.trim() : '';
+  if (!s) return '';
+  if (s.length > 1000) fail(400, 'That link is too long');
+  if (!/^[a-z][a-z0-9+.-]*:/i.test(s)) s = 'https://' + s;
+  let u;
+  try { u = new URL(s); } catch { fail(400, 'One of the links isn’t a web address'); }
+  if ((u.protocol !== 'https:' && u.protocol !== 'http:') || !u.hostname.includes('.') || u.username || u.password) {
+    fail(400, 'Links must be web addresses (https://…)');
+  }
+  return u.href;
+}
 const parseDesign = (raw) => cleanDesign(parseJson(raw, null)) || { ...DEFAULT_DESIGN };
 
 function meView(u) {
@@ -286,7 +305,13 @@ async function musicTracks() {
 
 route('GET', '/api/music', {}, async () => ({ music: await musicTracks() }));
 
-route('GET', '/api/wishlists', {}, async () => ({
+route('GET', '/api/wishlists', {}, async () => {
+  const photos = new Map();
+  for (const p of db.prepare('SELECT id, user_id, caption FROM photos ORDER BY user_id, position').all()) {
+    if (!photos.has(p.user_id)) photos.set(p.user_id, []);
+    photos.get(p.user_id).push({ url: `/photos/${p.id}.jpg`, caption: p.caption });
+  }
+  return {
   partyAt: PARTY_AT,
   music: await musicTracks(),
   people: db.prepare(`SELECT id, nickname, nickname_set, wishlist, design, wishlist_done,
@@ -295,10 +320,12 @@ route('GET', '/api/wishlists', {}, async () => ({
     .map((r) => ({
       id: r.id, nickname: r.nickname, done: !!r.wishlist_done, comments: r.wishlist_done ? r.comments : 0,
       named: !!(r.wishlist_done || r.nickname_set), // a chosen nickname (others are just first names)
-      ...(r.wishlist_done ? parseWishlist(r.wishlist) : { items: [], notes: '' }),
+      ...(r.wishlist_done ? parseWishlist(r.wishlist) : { items: [], notes: '', links: [] }),
+      photos: r.wishlist_done ? photos.get(r.id) || [] : [],
       design: parseDesign(r.design),
     })),
-}));
+  };
+});
 
 route('GET', '/api/me', { auth: 'optional' }, ({ user }) => ({ me: user ? meView(user) : null }));
 
@@ -311,6 +338,7 @@ route('POST', '/api/logout', {}, ({ req, res }) => {
 
 route('GET', '/api/card', { auth: 'member' }, ({ user }) => ({
   nickname: user.nickname, ...parseWishlist(user.wishlist), design: parseDesign(user.design), done: !!user.wishlist_done,
+  photos: photosOf(user.id),
 }));
 
 // Nicknames are unique among chosen ones (on a card, or picked before commenting). Until then an
@@ -381,18 +409,24 @@ route('POST', '/api/comments/delete', { auth: 'optional' }, ({ user, body }) => 
   return { ok: true };
 });
 
-route('PUT', '/api/card', { auth: 'member' }, ({ user, body }) => {
+route('PUT', '/api/card', { auth: 'member', maxBody: 6 * 1024 * 1024 }, ({ user, body }) => { // photos make it big
   const nickname = tidyNickname(text(body.nickname, { max: 30, min: 1, name: 'Nickname' }));
   checkNickname(nickname, user.id);
   if (!Array.isArray(body.items)) fail(400, 'Missing wishlist items');
-  const items = body.items.map((s) => (typeof s === 'string' ? s.trim() : '')).filter(Boolean);
-  if (items.length < 1 || items.length > 5) fail(400, 'Add 1 to 5 wishlist items');
+  // items and their links, dropping empty rows (a link without an item goes too)
+  const rows = body.items.map((s, i) => ({ text: typeof s === 'string' ? s.trim() : '', link: Array.isArray(body.links) ? body.links[i] : '' }))
+    .filter((r) => r.text);
+  if (rows.length < 1 || rows.length > 5) fail(400, 'Add 1 to 5 wishlist items');
+  const items = rows.map((r) => r.text);
+  const links = rows.map((r) => cleanLink(r.link));
   items.forEach((s) => s.length > 150 && fail(400, 'Each item must be 150 characters or less'));
   const notes = typeof body.notes === 'string' ? body.notes.trim().slice(0, 400) : '';
   const design = cleanDesign(body.design);
   if (!design) fail(400, 'Unknown card design');
+  const photos = preparePhotos(user.id, body.photos); // checked before anything is saved
   db.prepare('UPDATE users SET nickname = ?, nickname_set = 1, wishlist = ?, design = ?, wishlist_done = 1 WHERE id = ?')
-    .run(nickname, JSON.stringify({ items, notes }), JSON.stringify(design), user.id);
+    .run(nickname, JSON.stringify({ items, notes, links }), JSON.stringify(design), user.id);
+  savePhotos(user.id, photos);
   return { me: meView(userById(user.id)) };
 });
 
@@ -472,12 +506,14 @@ route('POST', '/api/admin/card-clear', { auth: 'admin' }, ({ body }) => {
   db.prepare("UPDATE users SET wishlist = NULL, design = NULL, wishlist_done = 0 WHERE id = ? AND role = 'member'")
     .run(Number(body.id));
   db.prepare('DELETE FROM comments WHERE card_id = ?').run(Number(body.id)); // its comments go too
+  deletePhotosOf(Number(body.id)); // and its photos
   return { ok: true };
 });
 
 route('POST', '/api/admin/user-delete', { auth: 'admin' }, ({ user, body }) => {
   const id = Number(body.id);
   if (id === user.id) fail(400, "You can't delete your own account");
+  deletePhotosOf(id); // the files; the rows would go with the user anyway
   db.prepare('DELETE FROM users WHERE id = ?').run(id);
   return { ok: true };
 });
@@ -550,11 +586,12 @@ const server = http.createServer(async (req, res) => {
   try {
     const r = routes.get(`${req.method} ${url.pathname}`);
     if (!r) {
+      if (url.pathname.startsWith('/photos/') && req.method === 'GET') return servePhoto(res, url.pathname);
       if (url.pathname.startsWith('/api/') || url.pathname.startsWith('/auth/')) fail(404, 'Not found');
       return await serveStatic(req, res, url.pathname);
     }
     const ctx = { req, res, url, body: {} };
-    if (req.method !== 'GET') ctx.body = await readJson(req);
+    if (req.method !== 'GET') ctx.body = await readJson(req, r.maxBody);
     if (r.auth) {
       const user = currentUser(req);
       if (r.auth !== 'optional') {

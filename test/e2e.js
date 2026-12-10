@@ -3,7 +3,7 @@
 //   npm test
 import { spawn } from 'node:child_process';
 import http from 'node:http';
-import { mkdtempSync, rmSync } from 'node:fs';
+import { mkdtempSync, rmSync, existsSync, readdirSync } from 'node:fs';
 import { tmpdir } from 'node:os';
 import path from 'node:path';
 import assert from 'node:assert/strict';
@@ -187,12 +187,62 @@ try {
     const { data } = await req('/api/wishlists');
     assert.ok(data.partyAt);
     const j = data.people.find((p) => p.nickname === 'Juanito');
-    assert.deepEqual(Object.keys(j).sort(), ['comments', 'design', 'done', 'id', 'items', 'named', 'nickname', 'notes']);
+    assert.deepEqual(Object.keys(j).sort(), ['comments', 'design', 'done', 'id', 'items', 'links', 'named', 'nickname', 'notes', 'photos']);
     assert.ok(!JSON.stringify(data).includes('@'), 'no emails');
     assert.ok(!JSON.stringify(data).includes('Dela Cruz'), 'no full names');
     const mia = data.people.find((p) => p.nickname === 'Mia');
     assert.equal(mia.done, false); assert.deepEqual(mia.items, []);
     assert.ok(!data.people.some((p) => p.nickname === 'Admin'), 'admins hidden');
+  });
+  await check('shop links: one per item, checked and tidied', async () => {
+    const put = (items, links) => req('/api/card', { cookie: juanCookie, method: 'PUT', body: { nickname: 'Juanito', items, links, design } });
+    assert.equal((await put(['Tumbler', 'Book'], ['javascript:alert(1)', ''])).status, 400, 'only web links');
+    assert.equal((await put(['Tumbler', 'Book'], ['https://user:pw@shop.ph/x', ''])).status, 400, 'no passwords in links');
+    assert.equal((await put(['Tumbler', 'Book'], ['localhost', ''])).status, 400, 'needs a real host');
+    assert.equal((await put(['Tumbler', '', 'Book'], ['shopee.ph/tumbler', 'https://lost.ph', ''])).status, 200);
+    const card = (await req('/api/card', { cookie: juanCookie })).data;
+    assert.deepEqual(card.items, ['Tumbler', 'Book'], 'empty items dropped');
+    assert.deepEqual(card.links, ['https://shopee.ph/tumbler', ''], 'links stay with their item');
+    const j = (await req('/api/wishlists')).data.people.find((p) => p.nickname === 'Juanito');
+    assert.deepEqual(j.links, ['https://shopee.ph/tumbler', '']);
+  });
+  await check('photos: JPEG only, metadata removed, up to 4, replaced and removed', async () => {
+    const seg = (m, bytes) => Buffer.concat([Buffer.from([0xff, m, 0, bytes.length + 2]), Buffer.from(bytes)]);
+    const gps = Buffer.from('Exif\0\0GPS 13.6N 123.2E');
+    const jpeg = Buffer.concat([Buffer.from([0xff, 0xd8]), seg(0xe0, Buffer.from('JFIF\0')), seg(0xe1, gps), seg(0xfe, Buffer.from('hi')),
+      Buffer.from([0xff, 0xda, 0, 2, 1, 2, 3, 0xff, 0xd9])]);
+    const data = 'data:image/jpeg;base64,' + jpeg.toString('base64');
+    const put = (photos) => req('/api/card', { cookie: juanCookie, method: 'PUT', body: { nickname: 'Juanito', items: ['Tumbler', 'Book'], design, photos } });
+    assert.equal((await put([{ data: 'data:image/png;base64,iVBORw0KGgo=' }])).status, 400, 'PNG refused');
+    assert.equal((await put([{ data: 'data:image/jpeg;base64,' + Buffer.from('not a jpeg').toString('base64') }])).status, 400);
+    assert.equal((await put(Array(5).fill({ data }))).status, 400, 'five is too many');
+    assert.equal((await put([{ data, caption: '  Blue   one ' }, { data, caption: 'x'.repeat(80) }])).status, 200);
+    let photos = (await req('/api/card', { cookie: juanCookie })).data.photos;
+    assert.equal(photos.length, 2);
+    assert.equal(photos[0].caption, 'Blue one'); assert.equal(photos[1].caption.length, 60);
+    const r = await fetch(BASE + photos[0].url);
+    assert.equal(r.status, 200); assert.equal(r.headers.get('content-type'), 'image/jpeg');
+    const got = Buffer.from(await r.arrayBuffer());
+    assert.ok(!got.includes(gps) && !got.includes('hi'), 'Exif and comments removed');
+    assert.ok(got.includes('JFIF'), 'JFIF kept');
+    const pub = (await req('/api/wishlists')).data.people.find((p) => p.nickname === 'Juanito').photos;
+    assert.deepEqual(pub.map((p) => p.url), photos.map((p) => p.url));
+    assert.ok(!('id' in pub[0]));
+    assert.equal((await req('/photos/' + 'A'.repeat(22) + '.jpg')).status, 404, 'unknown photo');
+    assert.equal((await req('/photos/../test.db')).status, 404);
+    // keep the second (new caption), drop the first; saving without a photo list keeps them
+    const [first, second] = photos.map((p) => p.id);
+    assert.equal((await put([{ id: second, caption: 'Only one' }])).status, 200);
+    photos = (await req('/api/card', { cookie: juanCookie })).data.photos;
+    assert.deepEqual(photos.map((p) => [p.id, p.caption]), [[second, 'Only one']]);
+    assert.ok(!existsSync(path.join(dir, 'photos', first + '.jpg')), 'removed photo file deleted');
+    assert.equal((await req('/photos/' + first + '.jpg')).status, 404);
+    assert.equal((await put(undefined)).status, 200);
+    assert.equal((await req('/api/card', { cookie: juanCookie })).data.photos.length, 1, 'kept when not sent');
+    const mia = (await googleSignIn({ email: 'maria.santos@my.cspc.edu.ph', hd: 'my.cspc.edu.ph' })).sid;
+    const miaPut = await req('/api/card', { cookie: mia, method: 'PUT', body: { nickname: 'Mia', items: ['x'], design, photos: [{ id: second }] } });
+    assert.equal(miaPut.status, 400, "can't take someone else's photo");
+    assert.equal(readdirSync(path.join(dir, 'photos')).length, 1);
   });
   await check('comments: threads, nickname first, delete own', async () => {
     const juanId = (await req('/api/me', { cookie: juanCookie })).data.me.id;
@@ -290,6 +340,7 @@ try {
     const id = (await req('/api/admin/overview', { cookie: admin })).data.users.find((u) => u.email === 'juan.delacruz@my.cspc.edu.ph').id;
     assert.equal((await req('/api/admin/card-clear', { cookie: admin, body: { id } })).status, 200);
     assert.equal((await req('/api/card', { cookie: juanCookie })).data.done, false);
+    assert.deepEqual(readdirSync(path.join(dir, 'photos')), [], 'photos deleted');
   });
   await check('remove an officer ends their session', async () => {
     const id = (await req('/api/admin/overview', { cookie: admin })).data.users.find((u) => u.email === 'juan.delacruz@my.cspc.edu.ph').id;

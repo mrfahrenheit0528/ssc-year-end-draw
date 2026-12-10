@@ -161,7 +161,7 @@ export function renderTile(person, opts = {}) {
 // ---------- the closed envelope, with the nickname written on a label ----------
 // Layers, bottom to top: back (inside of the envelope), [card], front pocket, flap, seal, label.
 // The flap has two faces so it shows the liner when it opens.
-const isLight = (hex) => {
+export const isLight = (hex) => {
   const n = parseInt(hex.slice(1), 16);
   return 0.299 * (n >> 16) + 0.587 * ((n >> 8) & 255) + 0.114 * (n & 255) > 190;
 };

@@ -1226,3 +1226,12 @@ select.dark-input option { color: #111; }
   }
   @keyframes cm-in { from { transform: translateY(40px); opacity: 0; } }
 }
+/* commenters with a card: their nickname in its card font and colour, on a paper label */
+.cm-name-styled {
+  display: inline-block; padding: .05rem .5rem 0; border-radius: 5px; transform: rotate(-1.2deg);
+  font-family: var(--nick-font); color: var(--nick-color); font-weight: 700; line-height: 1.35;
+  font-size: calc(1.05rem * var(--nick-scale));
+  background: var(--paper), #fbf6ea; box-shadow: 0 2px 5px rgba(0, 0, 0, .3);
+}
+.cm-name-styled.is-dark { background: var(--paper), #2b2320; }
+.cm-name:not(.cm-name-styled) { color: #fff; }

@@ -218,6 +218,8 @@ try {
     const all = await list(juanCookie);
     assert.deepEqual(all.map((c) => [c.author, c.parent === null ? null : 'top']), [['Mimi', null], ['Juanito', 'top'], ['Mimi', 'top']]);
     assert.ok(all.every((c) => c.parent === null || c.parent === top.id), 'one level only');
+    assert.deepEqual(all[1].style, { font: design.font, color: design.color }, 'card nickname style');
+    assert.equal(all[0].style, null, 'no card yet: plain name');
     assert.equal(all[1].byOwner, true); assert.equal(all[1].mine, true); assert.equal(all[0].canDelete, false);
     assert.ok(!JSON.stringify(all).includes('@'), 'no emails');
     const del = (cookie, id) => req('/api/comments/delete', { cookie, method: 'POST', body: { id } });

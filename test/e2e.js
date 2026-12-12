@@ -337,6 +337,28 @@ try {
     const id = (await req(`/api/comments?card=${juanId}`)).data.comments[0].id;
     await req('/api/comments/delete', { cookie: juanCookie, method: 'POST', body: { id } });
   });
+  await check('anonymous comments: no name to others, the author and admins can tell', async () => {
+    const juanId = (await req('/api/me', { cookie: juanCookie })).data.me.id;
+    const mia = (await googleSignIn({ email: 'maria.santos@my.cspc.edu.ph', hd: 'my.cspc.edu.ph' })).sid;
+    await req('/api/nickname', { cookie: mia, method: 'PUT', body: { nickname: 'Mimi' } });
+    const post = (cookie, body, anonymous) => req('/api/comments', { cookie, method: 'POST', body: { card: juanId, body, anonymous } });
+    assert.equal((await post(mia, 'Is navy okay instead of black?', true)).status, 200);
+    assert.equal((await post(juanCookie, 'Owner trying to hide', true)).status, 200);
+    const list = async (cookie) => (await req(`/api/comments?card=${juanId}`, { cookie })).data.comments;
+    const [q, own] = await list(juanCookie);
+    assert.equal(q.author, 'Anonymous'); assert.equal(q.anonymous, true); assert.equal(q.style, null);
+    assert.equal(q.mine, false); assert.ok(!('realAuthor' in q));
+    assert.ok(!JSON.stringify(await list()).includes('Mimi'), 'no trace of the name for anyone else');
+    assert.equal(own.anonymous, false, 'not on your own card'); assert.equal(own.author, 'Juanito');
+    const mine = (await list(mia))[0];
+    assert.equal(mine.mine, true); assert.equal(mine.canDelete, true); assert.ok(!('realAuthor' in mine));
+    assert.equal((await req('/api/comments/delete', { cookie: mia, method: 'POST', body: { id: q.id } })).status, 200, 'author can delete');
+    assert.equal((await post(mia, 'Again', true)).status, 200);
+    const d = new DatabaseSync(DB);
+    d.prepare('DELETE FROM comments WHERE id = ?').run(own.id); // "Again" stays for the admin test
+    d.prepare("UPDATE users SET nickname_set = 0, nickname = 'Mia' WHERE email = 'maria.santos@my.cspc.edu.ph'").run();
+    d.close();
+  });
   await check('second sign-in goes home (card done)', async () => {
     assert.equal((await googleSignIn(juan)).location, '/');
   });
@@ -363,6 +385,9 @@ try {
   });
   await check('admins can delete any comment, but not post', async () => {
     const juanId = (await req('/api/me', { cookie: juanCookie })).data.me.id;
+    const anon = (await req(`/api/comments?card=${juanId}`, { cookie: admin })).data.comments.find((x) => x.anonymous);
+    assert.equal(anon.author, 'Anonymous'); assert.equal(anon.realAuthor, 'Mia', 'admins see who wrote it');
+    assert.equal((await req('/api/comments/delete', { cookie: admin, method: 'POST', body: { id: anon.id } })).status, 200);
     await req('/api/comments', { cookie: juanCookie, method: 'POST', body: { card: juanId, body: 'oops' } });
     const c = (await req(`/api/comments?card=${juanId}`, { cookie: admin })).data.comments[0];
     assert.equal(c.canDelete, true);

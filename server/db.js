@@ -73,6 +73,12 @@ db.exec(`
   CREATE INDEX IF NOT EXISTS comments_card ON comments(card_id, id);
 `);
 
+// Added later: anonymous comments. Everyone sees "Anonymous"; only the author (as "you") and the
+// admins (to keep it civil) can tell who wrote it.
+if (!db.prepare("SELECT 1 FROM pragma_table_info('comments') WHERE name = 'anonymous'").get()) {
+  db.exec('ALTER TABLE comments ADD COLUMN anonymous INTEGER NOT NULL DEFAULT 0');
+}
+
 // Reactions to comments: one per officer per comment (choosing another replaces it).
 db.exec(`
   CREATE TABLE IF NOT EXISTS reactions (

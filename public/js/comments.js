@@ -32,6 +32,7 @@ function ago(ts) {
 // label like the one on their envelope (a dark label for a light colour). Officers without a card
 // yet get the default style a new card starts with.
 function nameTag(c) {
+  if (c.anonymous) return h('span', { class: 'cm-name cm-anon' }, icon('anon'), 'Anonymous');
   const style = c.style || DEFAULT_DESIGN;
   const font = FONTS.find((f) => f.id === style.font) || FONTS.find((f) => f.id === DEFAULT_DESIGN.font);
   const color = COLORS.find((x) => x.id === style.color) || COLORS.find((x) => x.id === DEFAULT_DESIGN.color);
@@ -105,6 +106,8 @@ export function openComments(person, me, onCount = () => {}) {
         h('div', { class: 'cm-meta' },
           nameTag(c),
           c.byOwner ? h('span', { class: 'cm-tag' }, 'Wishlist owner') : null,
+          c.anonymous && c.mine ? h('span', { class: 'cm-tag cm-tag-soft', title: 'Only you (and the admins) know this is yours' }, 'You') : null,
+          c.realAuthor ? h('span', { class: 'cm-tag cm-tag-soft', title: 'Only admins see this' }, `by ${c.realAuthor}`) : null,
           h('time', { datetime: new Date(c.at).toISOString(), title: new Date(c.at).toLocaleString('en-PH') }, ago(c.at))),
         h('p', { class: 'cm-text' }, c.body),
         reactRow(c),
@@ -204,7 +207,25 @@ export function openComments(person, me, onCount = () => {}) {
   const input = h('textarea', { class: 'cm-input', rows: '1', maxlength: String(MAX), placeholder: 'Write a comment…', 'aria-label': 'Write a comment' });
   const send = h('button', { class: 'cm-send', type: 'submit', 'aria-label': 'Send', disabled: true }, icon('send'));
   const count = h('span', { class: 'cm-count' });
+  // Anonymous: the comment shows "Anonymous" instead of the nickname (handy for asking about a gift
+  // without giving away who drew whom). Not on your own card, where it would be obvious anyway.
+  let anon = false;
+  const anonBtn = isOwner ? null : h('button', { class: 'cm-anon-toggle', type: 'button', role: 'switch', 'aria-checked': 'false',
+    title: 'Post without your nickname. Only admins can see who wrote it.' },
+  h('span', { class: 'cm-switch', 'aria-hidden': 'true' }), icon('anon'), 'Anonymous');
+  const setAnon = (on) => {
+    anon = on;
+    anonBtn?.setAttribute('aria-checked', String(on));
+    form.classList.toggle('is-anon', on);
+    placeholder();
+  };
+  anonBtn?.addEventListener('click', () => { setAnon(!anon); input.focus(); });
 
+  let replyName = null;
+  const placeholder = () => {
+    const who_ = anon ? ' anonymously' : '';
+    input.placeholder = replyName ? `Reply to ${replyName}${who_}…` : anon ? 'Write a comment anonymously…' : 'Write a comment…';
+  };
   // thread: the top comment the reply goes under; to: the comment being answered (for the label)
   function setReply(thread, to = thread) {
     replyTo = thread;
@@ -212,9 +233,10 @@ export function openComments(person, me, onCount = () => {}) {
     if (thread) {
       chip.replaceChildren(icon('reply'), 'Replying to ', h('b', {}, to.author),
         h('button', { type: 'button', 'aria-label': 'Cancel reply', onclick: () => setReply(null) }, icon('close')));
-      input.placeholder = `Reply to ${to.author}…`;
+      replyName = to.author;
       input.focus();
-    } else input.placeholder = 'Write a comment…';
+    } else replyName = null;
+    placeholder();
   }
 
   const grow = () => {
@@ -229,14 +251,15 @@ export function openComments(person, me, onCount = () => {}) {
     if (e.key === 'Enter' && (e.ctrlKey || e.metaKey)) { e.preventDefault(); form.requestSubmit(); }
   });
 
-  const form = h('form', { class: 'cm-form' }, chip, h('div', { class: 'cm-row' }, input, send), count);
+  const form = h('form', { class: 'cm-form' }, chip, h('div', { class: 'cm-row' }, input, send),
+    h('div', { class: 'cm-opts' }, anonBtn, count));
   form.addEventListener('submit', async (e) => {
     e.preventDefault();
     const body = input.value.trim();
     if (!body) return;
     send.disabled = true;
     try {
-      await api('/comments', { method: 'POST', body: { card: person.id, parent: replyTo?.id ?? null, body } });
+      await api('/comments', { method: 'POST', body: { card: person.id, parent: replyTo?.id ?? null, body, anonymous: anon } });
       input.value = '';
       grow();
       const thread = replyTo;

@@ -415,14 +415,23 @@ route('GET', '/api/comments', { auth: 'optional' }, ({ user, url }) => {
   const card = doneCard(url.searchParams.get('card'));
   if (!card) fail(404, 'This card is not available');
   const isAdmin = user?.role === 'admin';
+  const isActiveAdmin = isAdmin && user.status === 'active';
   const reactions = reactionsFor('c.card_id = ?', card.id, user?.id);
-  const comments = db.prepare(`SELECT c.id, c.parent_id, c.author_id, c.body, c.created, u.nickname, u.design, u.wishlist_done
+  const comments = db.prepare(`SELECT c.id, c.parent_id, c.author_id, c.body, c.created, c.anonymous, u.nickname, u.design, u.wishlist_done
     FROM comments c JOIN users u ON u.id = c.author_id WHERE c.card_id = ? ORDER BY c.id`).all(card.id)
     .map((c) => ({
-      id: c.id, parent: c.parent_id, author: c.nickname, body: c.body, at: c.created,
-      // the nickname's font and colour from the author's card (none yet: shown plain)
-      style: c.wishlist_done ? (({ font, color }) => ({ font, color }))(parseDesign(c.design)) : null,
-      byOwner: c.author_id === card.id, mine: c.author_id === user?.id,
+      id: c.id, parent: c.parent_id, body: c.body, at: c.created, anonymous: !!c.anonymous,
+      ...(c.anonymous ? {
+        // nothing that could tell who wrote it, except to the author (mine) and to admins
+        author: 'Anonymous', style: null, byOwner: false,
+        ...(isActiveAdmin ? { realAuthor: c.nickname } : {}),
+      } : {
+        author: c.nickname,
+        // the nickname's font and colour from the author's card (none yet: shown plain)
+        style: c.wishlist_done ? (({ font, color }) => ({ font, color }))(parseDesign(c.design)) : null,
+        byOwner: c.author_id === card.id,
+      }),
+      mine: c.author_id === user?.id,
       canDelete: c.author_id === user?.id || isAdmin,
       reactions: reactions[c.id] || [],
     }));
@@ -441,8 +450,9 @@ route('POST', '/api/comments', { auth: 'member' }, ({ user, body }) => {
     parent = p.parent_id ?? p.id; // a reply to a reply joins the same thread
   }
   if (!commentLimit(user.id)) fail(429, 'You’re commenting very fast. Please wait a few minutes.');
-  db.prepare('INSERT INTO comments (card_id, author_id, parent_id, body, created) VALUES (?, ?, ?, ?, ?)')
-    .run(card.id, user.id, parent, text_, Date.now());
+  const anonymous = body.anonymous === true && card.id !== user.id ? 1 : 0; // on your own card it would be obvious anyway
+  db.prepare('INSERT INTO comments (card_id, author_id, parent_id, body, created, anonymous) VALUES (?, ?, ?, ?, ?, ?)')
+    .run(card.id, user.id, parent, text_, Date.now(), anonymous);
   notify('comments', { card: card.id });
   return { ok: true };
 });
